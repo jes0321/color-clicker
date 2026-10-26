@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>좌석 선택 연습</title>
+<style>
+  :root { --page: #edeef2; --card: #ffffff; --seat: #e9e9ef; --line: #e3e4e8; --text: #111; --sub: #8a8d94; --accent: #4f63f6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: var(--text); }
+  button { font-family: inherit; }
+
+  /* 테스트 설정 줄 (실제 사이트에는 없는 부분) */
+  .lab { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 8px 16px; background: #23252b; color: #e8e9ec; font-size: 13px; }
+  .lab b { color: #ffd166; font-weight: 600; margin-right: 4px; }
+  .lab input[type=number] { width: 52px; }
+  .lab button { padding: 4px 10px; border: 0; border-radius: 6px; background: #3a3d46; color: #fff; cursor: pointer; }
+  .lab .log { margin-left: auto; color: #9be7a3; font-family: Consolas, monospace; }
+
+  header { display: flex; justify-content: space-between; align-items: center; height: 52px; padding: 0 22px; background: #fff; border-bottom: 1px solid var(--line); }
+  header .date { font-weight: 700; font-size: 17px; }
+  header .chip { margin-left: 10px; padding: 3px 10px; border: 1px solid #cfd1d6; border-radius: 999px; font-size: 12px; font-weight: 400; }
+  header .timer { font-weight: 700; }
+  header .timer span { color: var(--accent); }
+
+  main { display: grid; grid-template-columns: 1fr 400px; height: calc(100vh - 52px - 40px); min-height: 640px; }
+  .stage { position: relative; padding: 56px 0 0 12px; }
+  .card { width: 454px; height: 540px; background: var(--card); padding-top: 26px; position: relative; }
+  .card h1 { margin: 0; text-align: center; font-size: 50px; color: #5b5b5b; letter-spacing: 1px; }
+  .seats { position: absolute; left: 33px; top: 176px; }
+  .row { display: flex; align-items: center; height: 18px; }
+  .seat { width: 13px; height: 13px; margin-right: 5px; border-radius: 50%; background: var(--seat); }
+  .seat.open { background: var(--open, #7c5cf5); cursor: pointer; }
+  .seat.mine { background: #2a2a2a; }
+  .rownum { width: 24px; margin-left: 6px; font-size: 11px; text-align: right; color: #333; }
+  .zoom { position: absolute; left: 463px; top: 541px; display: flex; flex-direction: column; gap: 14px; }
+  .zoom div { width: 48px; background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .zoom span { display: block; height: 48px; line-height: 48px; text-align: center; font-size: 26px; color: #333; }
+  .loading { position: absolute; inset: 0; background: rgba(255,255,255,.7); display: none; align-items: center; justify-content: center; color: #888; }
+
+  aside { background: #fff; border-left: 1px solid var(--line); padding: 26px 20px 20px; display: flex; flex-direction: column; }
+  aside h2 { margin: 0; font-size: 18px; }
+  aside .picked { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--sub); font-size: 18px; }
+  aside .picked.has { color: var(--text); font-weight: 700; }
+  .done { height: 60px; border: 0; border-radius: 14px; background: #dcdcdc; color: #fff; font-size: 19px; font-weight: 700; }
+  .done.on { background: #1f2430; cursor: pointer; }
+
+  .dim { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; }
+  /* 성공하면 실제 사이트처럼 결제 페이지로 넘어감 (어둡게 덮는 팝업이 아님) */
+  .pay { position: fixed; inset: 0; background: #f7f8fa; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+  .pay h2 { margin: 0; font-size: 30px; }
+  .pay p { margin: 0; color: var(--sub); font-size: 17px; }
+  .pay button { padding: 12px 26px; border: 0; border-radius: 10px; background: #1f2430; color: #fff; font-size: 16px; cursor: pointer; }
+  .modal { position: relative; width: 340px; background: #fff; border-radius: 16px; padding: 34px 24px 22px; text-align: center; }
+  .modal p { margin: 6px 0 26px; font-size: 16px; line-height: 1.6; }
+  .modal .ok { width: 100%; height: 48px; border: 0; border-radius: 10px; background: #1f2430; color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
+  .dim.box { background: transparent; } /* 덮개 없이 상자만 */
+  .dim.box .modal { border: 1px solid #dfe1e6; box-shadow: 0 10px 40px rgba(0,0,0,.22); }
+  .modal .x { position: absolute; top: 12px; right: 14px; width: 28px; height: 28px; border: 0; background: none; font-size: 20px; color: #444; cursor: pointer; }
+
+  /* 정각 클릭 연습 (Pixel Clicker 테스트용, 실제 사이트에는 없는 부분) */
+  .react { position: fixed; left: 16px; bottom: 16px; width: 300px; padding: 14px; border-radius: 12px; background: #23252b; color: #e8e9ec; font-size: 13px; }
+  .react b { color: #ffd166; }
+  .react button { padding: 6px 12px; border: 0; border-radius: 6px; background: #3a3d46; color: #fff; cursor: pointer; }
+  .react .target { height: 90px; margin: 10px 0; border-radius: 10px; background: #e9e9ef; display: flex; align-items: center; justify-content: center; color: #555; font-size: 22px; font-weight: 700; user-select: none; }
+  .react .target.go { background: #f0525c; color: #fff; }
+  .react .res { font-family: Consolas, monospace; color: #9be7a3; line-height: 1.6; }
+</style>
+</head>
+<body>
+  <div class="lab">
+    <span><b>테스트 설정</b>(실제 사이트에는 없는 줄)</span>
+    <label>등장 간격 <input id="minS" type="number" value="2" min="0.2" step="0.1">~<input id="maxS" type="number" value="5" min="0.2" step="0.1">초</label>
+    <label>한 번에 <input id="minN" type="number" value="3" min="1">~<input id="maxN" type="number" value="6" min="1">개</label>
+    <label>떠 있는 시간 <input id="stayS" type="number" value="5" min="0.2" step="0.1">초</label>
+    <label>먼저 누른 <input id="minT" type="number" value="1" min="0">~<input id="maxT" type="number" value="2" min="0">개는 이미 선택됨</label>
+    <label>결제 단계 오류 <input id="errP" type="number" value="0" min="0" max="100">%</label>
+    <label>팝업 모양 <select id="ptype">
+      <option value="dim">어둡게 덮기</option>
+      <option value="box">상자만</option>
+      <option value="alert">브라우저 알림창</option>
+      <option value="mix">섞어서</option>
+    </select></label>
+    <label>빈 좌석 색 <input id="color" type="color" value="#7c5cf5"></label>
+    <button id="toggle">❚❚ 정지</button>
+    <button id="refresh" title="검색 전 동작 테스트용">좌석 새로고침</button>
+    <span class="log" id="log">준비</span>
+  </div>
+
+  <header>
+    <div class="date">2026.11.15(일) 4:00 PM <span class="chip">공연 안내</span></div>
+    <div class="timer">좌석 선택 시간 <span id="clock">5:00</span></div>
+  </header>
+
+  <main>
+    <section class="stage">
+      <div class="card">
+        <h1>F6</h1>
+        <div class="seats" id="seats"></div>
+        <div class="loading" id="loading">불러오는 중…</div>
+      </div>
+      <div class="zoom"><div><span>＋</span><span>－</span></div><div><span style="font-size:18px">⤡</span></div></div>
+    </section>
+    <aside>
+      <h2>선택 좌석</h2>
+      <div class="picked" id="picked">선택한 좌석이 없습니다.</div>
+      <button class="done" id="done">선택 완료</button>
+    </aside>
+  </main>
+
+  <div class="pay" id="pay">
+    <h2>결제하기</h2>
+    <p id="payInfo">좌석 선택 성공</p>
+    <button id="again">다시 연습하기</button>
+  </div>
+
+  <div class="dim" id="dim">
+    <div class="modal">
+      <button class="x" id="x" aria-label="닫기">✕</button>
+      <p id="msg"></p>
+      <button class="ok" id="ok">확인</button>
+    </div>
+  </div>
+
+  <div class="react">
+    <div><b>정각 클릭 연습</b> 시작 → 마우스를 아래 칸에 두고 F9</div>
+    <div class="target" id="rtarget">대기</div>
+    <button id="rstart">시작 (5초 뒤 바뀜)</button>
+    <div class="res" id="rres">기록 없음</div>
+  </div>
+
+<script>
+const ROWS = 19, COLS = 22;
+const $ = id => document.getElementById(id);
+const seats = [];
+let open = [], openedAt = 0, mine = null, running = true, timer = null, hideTimer = null;
+let takenLeft = 0, clicks = 0, modalKind = null, alertOpen = false; // modalKind: 'taken' | 'fail'
+
+// 좌석 그리기
+for (let r = 1; r <= ROWS; r++) {
+  const row = document.createElement('div'); row.className = 'row';
+  for (let c = 1; c <= COLS; c++) {
+    const s = document.createElement('div'); s.className = 'seat'; s.dataset.r = r; s.dataset.c = c;
+    s.addEventListener('mousedown', () => pick(s));
+    row.appendChild(s); seats.push(s);
+  }
+  const n = document.createElement('div'); n.className = 'rownum'; n.textContent = r; row.appendChild(n);
+  $('seats').appendChild(row);
+}
+
+function log(t) { $('log').textContent = t; console.log(t); }
+const num = (id, fallback) => { const v = parseFloat($(id).value); return isNaN(v) ? fallback : v; };
+const randInt = (a, b) => a + Math.floor(Math.random() * (Math.max(a, b) - a + 1));
+const modalOpen = () => $('dim').style.display === 'flex' || alertOpen;
+const name = s => `${s.dataset.r}열 ${s.dataset.c}번`;
+
+function showModal(kind, html, delay) {
+  modalKind = kind;
+  let type = $('ptype').value;
+  if (type === 'mix') type = ['dim', 'box', 'alert'][Math.floor(Math.random() * 3)];
+  if (type === 'alert') {
+    // 브라우저 기본 알림창: 닫힐 때까지 페이지가 멈춤
+    setTimeout(() => { alertOpen = true; alert(html.replace(/<br>/g, '\n')); alertOpen = false; closeModal('확인 (알림창)'); }, delay);
+    return;
+  }
+  $('dim').classList.toggle('box', type === 'box');
+  $('msg').innerHTML = html;
+  setTimeout(() => { $('dim').style.display = 'flex'; }, delay); // 서버 응답 흉내
+}
+
+// 빈 좌석 여러 개가 한꺼번에 떴다가 잠시 뒤 사라짐 (누가 취소한 자리들)
+function schedule() {
+  clearTimeout(timer);
+  if (!running) return;
+  const min = num('minS', 2), max = Math.max(min, num('maxS', 5));
+  timer = setTimeout(() => { showOpen(); schedule(); }, (min + Math.random() * (max - min)) * 1000);
+}
+function showOpen() {
+  if (open.length || mine || modalOpen() || $('pay').style.display === 'flex') return;
+  const count = randInt(num('minN', 3), num('maxN', 6));
+  const pool = seats.slice();
+  for (let i = 0; i < count && pool.length; i++) {
+    const s = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    s.classList.add('open'); open.push(s);
+  }
+  takenLeft = randInt(num('minT', 1), num('maxT', 2)); // 이번에 먼저 누른 몇 개는 이미 남이 가져감
+  clicks = 0;
+  openedAt = performance.now();
+  log(`빈 좌석 ${open.length}개 등장 (먼저 누른 ${takenLeft}개는 이미 선택됨)`);
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => {
+    if (mine) return;
+    open.forEach(s => s.classList.remove('open')); open = [];
+    log('빈 좌석이 모두 사라짐 (놓침)');
+  }, num('stayS', 5) * 1000);
+}
+
+function pick(s) {
+  if (!open.includes(s) || mine || modalOpen()) return;
+  clicks++;
+  const ms = Math.round(performance.now() - openedAt);
+  s.classList.remove('open'); open = open.filter(o => o !== s);
+  if (takenLeft > 0) {
+    takenLeft--;
+    showModal('taken', '이미 선택된 좌석입니다.<br>다른 좌석을 선택해 주세요.', 80);
+    log(`${clicks}번째 클릭 ${name(s)} (${ms}ms) → 이미 선택된 좌석`);
+    return;
+  }
+  clearTimeout(hideTimer);
+  s.classList.add('mine'); mine = s;
+  $('picked').textContent = `F6 · ${name(s)}`; $('picked').classList.add('has');
+  $('done').classList.add('on');
+  log(`${clicks}번째 클릭 ${name(s)} 선택 성공 — 첫 등장부터 ${ms}ms`);
+  openedAt = performance.now();
+}
+
+$('done').addEventListener('mousedown', () => {
+  if (!mine || modalOpen()) return;
+  const ms = Math.round(performance.now() - openedAt);
+  const fail = Math.random() * 100 < num('errP', 0);
+  log(`좌석 선택 → 완료 버튼까지 ${ms}ms → ${fail ? '오류 팝업' : '성공 (결제 페이지로)'}`);
+  if (fail) { showModal('fail', '이미 선택된 좌석입니다.<br>다른 좌석을 선택해 주세요.', 120); return; }
+  $('payInfo').textContent = `F6 · ${name(mine)} — 좌석 선택 성공`;
+  setTimeout(() => { $('pay').style.display = 'flex'; }, 300); // 페이지 넘어가는 시간 흉내
+});
+$('again').addEventListener('click', () => { $('pay').style.display = 'none'; reset(); log('다시 연습'); });
+
+function closeModal(how) {
+  $('dim').style.display = 'none';
+  log(`팝업 닫음 (${how})`);
+  if (modalKind !== 'taken') reset(); // 선택 완료 결과 창을 닫으면 처음부터
+}
+function reset() {
+  if (mine) mine.classList.remove('mine');
+  mine = null;
+  open.forEach(s => s.classList.remove('open')); open = [];
+  $('picked').textContent = '선택한 좌석이 없습니다.'; $('picked').classList.remove('has');
+  $('done').classList.remove('on');
+}
+$('ok').addEventListener('mousedown', () => closeModal('확인'));
+$('x').addEventListener('mousedown', () => closeModal('X'));
+
+$('toggle').addEventListener('click', () => {
+  running = !running;
+  $('toggle').textContent = running ? '❚❚ 정지' : '▶ 시작';
+  if (running) { reset(); schedule(); } else { clearTimeout(timer); }
+});
+$('refresh').addEventListener('mousedown', () => {
+  // 새로고침: 잠깐 불러오는 중 → 30% 확률로 빈 좌석
+  $('loading').style.display = 'flex';
+  setTimeout(() => { $('loading').style.display = 'none'; if (Math.random() < 0.3) showOpen(); }, 150);
+});
+// 테스트 설정 줄을 바꾸면 바로 반영 (기다리던 등장 타이머를 새로 잡음)
+document.querySelectorAll('.lab input[type=number]').forEach(i => i.addEventListener('change', schedule));
+$('color').addEventListener('input', e => document.documentElement.style.setProperty('--open', e.target.value));
+
+// 좌석 선택 시간 (보기용)
+let left = 300;
+setInterval(() => { left = left > 0 ? left - 1 : 300; $('clock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }, 1000);
+
+schedule();
+// 정각 클릭 연습: 5초 뒤 칸 색이 바뀐 순간부터 클릭(누름)까지 걸린 시간.
+// 카운트다운은 버튼에만 표시 (칸 안 글자가 바뀌면 그 자체가 색 변화로 잡히므로)
+let rGoAt = 0, rArmed = false;
+const rTimes = [];
+$('rstart').addEventListener('click', () => {
+  const t = $('rtarget'), b = $('rstart');
+  t.classList.remove('go'); t.textContent = '대기';
+  rGoAt = 0; rArmed = true; b.disabled = true;
+  const due = performance.now() + 5000;
+  (function tick(now) {
+    if (!rArmed) return;
+    if (now >= due) {
+      t.classList.add('go'); t.textContent = '클릭!';
+      rGoAt = now; // 이 프레임에 그려짐 (화면에 보이기까지 1프레임 정도 더 걸림)
+      b.textContent = '바뀜!';
+      return;
+    }
+    b.textContent = `${((due - now) / 1000).toFixed(1)}초 뒤 바뀜`;
+    requestAnimationFrame(tick);
+  })(performance.now());
+});
+$('rtarget').addEventListener('mousedown', e => {
+  if (!rArmed) return;
+  rArmed = false;
+  const b = $('rstart'); b.disabled = false; b.textContent = '다시 (5초 뒤 바뀜)';
+  if (!rGoAt) { $('rres').textContent = '너무 빨랐어요 (바뀌기 전에 클릭됨)'; $('rtarget').textContent = '대기'; return; }
+  const ms = e.timeStamp - rGoAt;
+  rTimes.unshift(ms.toFixed(1)); rTimes.length = Math.min(rTimes.length, 5);
+  $('rres').innerHTML = `바뀐 뒤 <b>${ms.toFixed(1)}ms</b> 만에 클릭<br>최근: ${rTimes.join(', ')}ms<br>최근 5번 중 최고: ${Math.min(...rTimes).toFixed(1)}ms`;
+});
+</script>
+</body>
+</html>
