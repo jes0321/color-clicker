@@ -59,7 +59,7 @@
   .modal .x { position: absolute; top: 12px; right: 14px; width: 28px; height: 28px; border: 0; background: none; font-size: 20px; color: #444; cursor: pointer; }
 
   /* 정각 클릭 연습 (Pixel Clicker 테스트용, 실제 사이트에는 없는 부분) */
-  .react { position: fixed; left: 16px; bottom: 16px; width: 300px; padding: 14px; border-radius: 12px; background: #23252b; color: #e8e9ec; font-size: 13px; }
+  .react { position: absolute; left: 540px; top: 56px; width: 300px; padding: 14px; border-radius: 12px; background: #23252b; color: #e8e9ec; font-size: 13px; }
   .react b { color: #ffd166; }
   .react button { padding: 6px 12px; border: 0; border-radius: 6px; background: #3a3d46; color: #fff; cursor: pointer; }
   .react .target { height: 90px; margin: 10px 0; border-radius: 10px; background: #e9e9ef; display: flex; align-items: center; justify-content: center; color: #555; font-size: 22px; font-weight: 700; user-select: none; }
@@ -100,6 +100,12 @@
         <div class="loading" id="loading">불러오는 중…</div>
       </div>
       <div class="zoom"><div><span>＋</span><span>－</span></div><div><span style="font-size:18px">⤡</span></div></div>
+      <div class="react">
+        <div><b>정각 클릭 연습</b> 시작 → 마우스를 아래 칸에 두고 F9</div>
+        <div class="target" id="rtarget">대기</div>
+        <button id="rstart">시작 (5초 뒤 바뀜)</button>
+        <div class="res" id="rres">기록 없음</div>
+      </div>
     </section>
     <aside>
       <h2>선택 좌석</h2>
@@ -120,13 +126,6 @@
       <p id="msg"></p>
       <button class="ok" id="ok">확인</button>
     </div>
-  </div>
-
-  <div class="react">
-    <div><b>정각 클릭 연습</b> 시작 → 마우스를 아래 칸에 두고 F9</div>
-    <div class="target" id="rtarget">대기</div>
-    <button id="rstart">시작 (5초 뒤 바뀜)</button>
-    <div class="res" id="rres">기록 없음</div>
   </div>
 
 <script>
