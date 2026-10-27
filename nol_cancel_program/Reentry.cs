@@ -40,6 +40,7 @@ sealed class Reentry(ReentrySettings s, DiscordBot bot, Engine engine, Func<IntP
     const string BookWord = "예매하기";       // 상품 페이지 버튼
     const string LoginWord = "로그인";        // 로그아웃돼서 넘어간 로그인 화면
     const int PageWaitSec = 15, NextScreenSec = 20, MaxFailStreak = 3;
+    const int SeatThenCaptchaSec = 4;        // 좌석 화면이 먼저 보이면 보안문자가 뒤늦게 뜨는지 이만큼 더 봄
     const int ReplyRemindSec = 60;           // 보안문자 답장이 이만큼 없으면 다시 알림
     const int SeatCheckSec = 3, SeatMissingLimit = 2; // 좌석 찾는 동안 이 간격으로 좌석 화면이 그대로인지 봄, 연속 이만큼 안 보이면 튕긴 것
     const int AfterClickQuietSec = 15;       // 좌석을 누른 뒤엔 다음 단계로 넘어가는 중일 수 있어서 이 시간 동안은 안 봄
@@ -79,8 +80,14 @@ sealed class Reentry(ReentrySettings s, DiscordBot bot, Engine engine, Func<IntP
 
                 // 보안문자 또는 좌석 화면이 떠야 함. 좌석 화면이 먼저 그려지고 보안문자가 뒤에 뜨기도 해서 잠깐 더 봄
                 var next = WaitForText(win, [CaptchaWord, SeatWord], NextScreenSec, t);
-                if (next == SeatWord) { Wait(1500, t); if (CaptchaShown(win)) next = CaptchaWord; }
-                if (next == null) { Fail($"예매하기를 누르고 {NextScreenSec}초가 지나도 보안문자가 안 떠요"); continue; }
+                if (next == SeatWord && WaitForText(win, [CaptchaWord], SeatThenCaptchaSec, t) != null) next = CaptchaWord;
+                if (next == null)
+                {
+                    SaveDiag(win, $"예매하기를 누르고 {NextScreenSec}초 동안 보안문자·좌석 글자를 못 읽음");
+                    Fail($"예매하기를 누르고 {NextScreenSec}초가 지나도 보안문자가 안 떠요");
+                    continue;
+                }
+                if (next == SeatWord) SaveDiag(win, $"좌석 화면 뒤 {SeatThenCaptchaSec}초 동안 보안문자 글자를 못 읽음");
                 if (next == CaptchaWord)
                 {
                     var solved = SolveCaptcha(win, deadline, t);
@@ -246,6 +253,57 @@ sealed class Reentry(ReentrySettings s, DiscordBot bot, Engine engine, Func<IntP
         var cap = new Int32Rect(x0, y0, Math.Min(r.X + r.Width, vs.X + vs.Width) - x0, Math.Min(r.Y + r.Height, vs.Y + vs.Height) - y0);
         if (cap.Width <= 0 || cap.Height <= 0) return null;
         return TextFinder.Read(Native.Capture(cap), cap.Width, new Int32Rect(0, 0, cap.Width, cap.Height));
+    }
+
+    // 진단: 감지에 실패한 순간 프로그램이 본 화면(screen.png)과 창을 직접 찍은 화면(window.png), 각각 읽은 글자를
+    // 실행 파일 옆 diag 폴더에 남김. 실패 원인(빈 화면 / 옛날 화면 / 글자 오인식)을 가리려는 용도라 오류는 무시
+    void SaveDiag(IntPtr win, string why)
+    {
+        try
+        {
+            var dir = Path.Combine(AppContext.BaseDirectory, "diag", DateTime.Now.ToString("MMdd_HHmmss"));
+            Directory.CreateDirectory(dir);
+            var text = new System.Text.StringBuilder();
+            var r = Native.WindowBounds(win);
+            var fg = Native.GetForegroundWindow();
+            text.AppendLine(why);
+            text.AppendLine($"창 {r.X},{r.Y} {r.Width}x{r.Height} / 전체 화면 {Native.VirtualScreen}");
+            text.AppendLine($"맨 앞 창: {(fg == win ? "예매 창" : Native.WindowTitle(fg))}");
+
+            var vs = Native.VirtualScreen;
+            int x0 = Math.Max(r.X, vs.X), y0 = Math.Max(r.Y, vs.Y);
+            var cap = new Int32Rect(x0, y0, Math.Min(r.X + r.Width, vs.X + vs.Width) - x0, Math.Min(r.Y + r.Height, vs.Y + vs.Height) - y0);
+            if (cap.Width > 0 && cap.Height > 0)
+            {
+                var px = Native.Capture(cap);
+                SavePng(Path.Combine(dir, "screen.png"), px, cap.Width, cap.Height);
+                AppendRead(text, "화면 캡처", TextFinder.Read(px, cap.Width, new Int32Rect(0, 0, cap.Width, cap.Height)));
+            }
+            if (Native.CaptureWindow(win) is { } w)
+            {
+                SavePng(Path.Combine(dir, "window.png"), w.Bgra, w.W, w.H);
+                AppendRead(text, "창 직접 캡처", TextFinder.Read(w.Bgra, w.W, new Int32Rect(0, 0, w.W, w.H)));
+            }
+            else text.AppendLine("\n[창 직접 캡처] 실패");
+            File.WriteAllText(Path.Combine(dir, "ocr.txt"), text.ToString());
+            log($"진단 기록 저장: diag\\{Path.GetFileName(dir)}");
+        }
+        catch (Exception e) { log("진단 기록 실패: " + e.Message); }
+
+        static void AppendRead(System.Text.StringBuilder sb, string name, List<IList<(string Text, Rect Box)>>? lines)
+        {
+            sb.AppendLine($"\n[{name}] 문자를입력={(lines != null && TextFinder.ContainsAny(lines, [CaptchaWord]))} 좌석선택={(lines != null && TextFinder.ContainsAny(lines, [SeatWord]))}");
+            if (lines == null) { sb.AppendLine("(글자 인식 불가)"); return; }
+            foreach (var l in lines) sb.AppendLine(string.Join(" ", l.Select(x => x.Text)));
+        }
+
+        static void SavePng(string path, byte[] bgra, int w, int h)
+        {
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(Native.ToBitmap(bgra, w, h)));
+            using var f = File.Create(path);
+            enc.Save(f);
+        }
     }
 
     byte[] Shot()

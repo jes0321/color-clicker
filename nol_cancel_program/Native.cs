@@ -72,6 +72,7 @@ static class Native
     [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int cmd);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr w, IntPtr l);
     public const int SW_MAXIMIZE = 3, SW_RESTORE = 9;
     public const uint WM_CLOSE = 0x0010;
@@ -156,6 +157,29 @@ static class Native
         }
         finally { DeleteObject(bmp); DeleteDC(mem); ReleaseDC(IntPtr.Zero, screen); }
         return buf;
+    }
+
+    [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr hWnd, IntPtr dc, uint flags);
+
+    // 창 내용을 직접 그려 받음 (위에 뭐가 덮여 있어도 됨). 화면 캡처와 비교하는 진단용. 창 전체(테두리 포함) 크기
+    public static (byte[] Bgra, int W, int H)? CaptureWindow(IntPtr hWnd)
+    {
+        if (!GetWindowRect(hWnd, out var r)) return null;
+        int w = r.R - r.L, h = r.B - r.T;
+        if (w <= 0 || h <= 0) return null;
+        var buf = new byte[w * h * 4];
+        IntPtr screen = GetDC(IntPtr.Zero), mem = CreateCompatibleDC(screen), bmp = CreateCompatibleBitmap(screen, w, h);
+        try
+        {
+            IntPtr old = SelectObject(mem, bmp);
+            bool ok = PrintWindow(hWnd, mem, 2); // PW_RENDERFULLCONTENT: 크롬처럼 GPU로 그리는 창도 받음
+            SelectObject(mem, old);
+            if (!ok) return null;
+            var bi = new BITMAPINFOHEADER { biSize = 40, biWidth = w, biHeight = -h, biPlanes = 1, biBitCount = 32 };
+            GetDIBits(mem, bmp, 0, (uint)h, buf, ref bi, 0);
+        }
+        finally { DeleteObject(bmp); DeleteDC(mem); ReleaseDC(IntPtr.Zero, screen); }
+        return (buf, w, h);
     }
 
     public static BitmapSource ToBitmap(byte[] bgra, int w, int h) =>
