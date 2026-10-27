@@ -79,8 +79,8 @@ sealed class Reentry(ReentrySettings s, DiscordBot bot, Engine engine, Func<IntP
                 var deadline = DateTime.Now.AddSeconds(s.CycleSeconds);
 
                 // 보안문자 또는 좌석 화면이 떠야 함. 좌석 화면이 먼저 그려지고 보안문자가 뒤에 뜨기도 해서 잠깐 더 봄
-                var next = WaitForText(win, [CaptchaWord, SeatWord], NextScreenSec, t);
-                if (next == SeatWord && WaitForText(win, [CaptchaWord], SeatThenCaptchaSec, t) != null) next = CaptchaWord;
+                var next = WaitForNextScreen(win, NextScreenSec, t);
+                if (next == SeatWord && WaitForCaptcha(win, SeatThenCaptchaSec, t)) next = CaptchaWord;
                 if (next == null)
                 {
                     SaveDiag(win, $"예매하기를 누르고 {NextScreenSec}초 동안 보안문자·좌석 글자를 못 읽음");
@@ -210,7 +210,7 @@ sealed class Reentry(ReentrySettings s, DiscordBot bot, Engine engine, Func<IntP
         var start = DateTime.Now;
         while (true)
         {
-            bool captcha = ReadWindow(win, CaptchaArea) is { } lines && TextFinder.ContainsAny(lines, [CaptchaWord]);
+            bool captcha = CaptchaShown(win);
             if (!captcha && SeatShown(win)) return true;
             var waited = DateTime.Now - start;
             if (captcha && waited > TimeSpan.FromSeconds(3)) return null;
@@ -219,7 +219,31 @@ sealed class Reentry(ReentrySettings s, DiscordBot bot, Engine engine, Func<IntP
         }
     }
 
-    bool CaptchaShown(IntPtr win) => ReadWindow(win) is { } lines && TextFinder.ContainsAny(lines, [CaptchaWord]);
+    // 보안문자 창은 가운데에 떠서 가운데만 읽음. 창 전체를 읽으면 글자 인식이 탭·주소창 같은 일부 줄만 돌려주고
+    // 보안문자 제목을 빠뜨리는 경우가 있음 (다른 PC에서 진단 기록으로 확인, 가운데만 읽으면 매번 찾음)
+    static bool CaptchaShown(IntPtr win) => ReadWindow(win, CaptchaArea) is { } lines && TextFinder.ContainsAny(lines, [CaptchaWord]);
+
+    // 예매하기 뒤 다음 화면: 보안문자면 CaptchaWord, 좌석 화면이면 SeatWord, 시간이 지나면 null (보안문자 우선)
+    string? WaitForNextScreen(IntPtr win, int seconds, CancellationToken t)
+    {
+        var until = DateTime.Now.AddSeconds(seconds);
+        while (true)
+        {
+            if (CaptchaShown(win)) return CaptchaWord;
+            if (SeatShown(win)) return SeatWord;
+            if (DateTime.Now > until) return null;
+            Wait(300, t);
+        }
+    }
+
+    bool WaitForCaptcha(IntPtr win, int seconds, CancellationToken t)
+    {
+        for (var until = DateTime.Now.AddSeconds(seconds); ; Wait(300, t))
+        {
+            if (CaptchaShown(win)) return true;
+            if (DateTime.Now > until) return false;
+        }
+    }
 
     // words 중 하나가 창에 보일 때까지 기다림 (앞에 쓴 글자 우선). 보인 글자, 시간이 지나면 null
     string? WaitForText(IntPtr win, string[] words, int seconds, CancellationToken t)
@@ -278,6 +302,7 @@ sealed class Reentry(ReentrySettings s, DiscordBot bot, Engine engine, Func<IntP
                 var px = Native.Capture(cap);
                 SavePng(Path.Combine(dir, "screen.png"), px, cap.Width, cap.Height);
                 AppendRead(text, "화면 캡처", TextFinder.Read(px, cap.Width, new Int32Rect(0, 0, cap.Width, cap.Height)));
+                AppendRead(text, "화면 캡처 가운데", ReadWindow(win, CaptchaArea));
             }
             if (Native.CaptureWindow(win) is { } w)
             {
