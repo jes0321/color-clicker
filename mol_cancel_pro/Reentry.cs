@@ -17,13 +17,11 @@ public sealed class ReentrySettings
     public int StepWaitMs { get; set; } = 1000;        // 날짜 → 두 번째 선택 → 진행 버튼 사이
     public int CycleSeconds { get; set; } = 570;       // 진행 버튼을 누른 뒤 이만큼 지나면 창을 닫고 다시 입장 (10분 제한 전에)
     public List<MouseEvent> Macro { get; set; } = new(); // 그림문자 통과 뒤, 목표 찾기 전에 재생할 마우스 동작
-    public string BotToken { get; set; } = "";
-    public string ChannelId { get; set; } = "";
 }
 
-// 10분 제한 대응: 창을 닫고 링크로 다시 열어 날짜 → 두 번째 선택 → 진행 버튼 → 그림문자(디스코드로 사람이 읽어 줌) → 목표 검색을 반복
-// log: 기록만, alert: 기록 + 알림음 + 디스코드 (안전장치)
-sealed class Reentry(ReentrySettings s, DiscordBot bot, Engine engine, Func<IntPtr, RunConfig> makeConfig, Action<string> log, Action<string> alert)
+// 10분 제한 대응: 창을 닫고 링크로 다시 열어 날짜 → 두 번째 선택 → 진행 버튼 → 그림문자(사람이 직접 입력) → 목표 검색을 반복
+// log: 기록만, alert: 기록 + 알림음 + ntfy (안전장치)
+sealed class Reentry(ReentrySettings s, Engine engine, Func<IntPtr, RunConfig> makeConfig, Action<string> log, Action<string> alert)
 {
     public static readonly (string Key, string Label, bool Region, bool Optional)[] SpotList =
     [
@@ -42,7 +40,8 @@ sealed class Reentry(ReentrySettings s, DiscordBot bot, Engine engine, Func<IntP
     const string LoginWord = "로그인";        // 로그아웃돼서 넘어간 로그인 화면
     const int PageWaitSec = 15, NextScreenSec = 20, MaxFailStreak = 3;
     const int WorkThenPictureSec = 4;        // 작업 화면이 먼저 보이면 그림문자가 뒤늦게 뜨는지 이만큼 더 봄
-    const int ReplyRemindSec = 60;           // 그림문자 답장이 이만큼 없으면 다시 알림
+    const int ReplyRemindSec = 60;           // 그림문자 입력이 이만큼 없으면 다시 알림
+    const int PictureChangedPart = 10;       // 그림문자 그림의 1/10 넘게 바뀌면 새 그림 (틀려서 바뀐 것)
     const int WorkCheckSec = 3, WorkMissingLimit = 2; // 목표 찾는 동안 이 간격으로 작업 화면이 그대로인지 봄, 연속 이만큼 안 보이면 튕긴 것
     const int AfterClickQuietSec = 15;       // 목표를 누른 뒤엔 다음 단계로 넘어가는 중일 수 있어서 이 시간 동안은 안 봄
 
@@ -142,66 +141,43 @@ sealed class Reentry(ReentrySettings s, DiscordBot bot, Engine engine, Func<IntP
         for (int i = 0; i < 50 && engine.Running; i++) Thread.Sleep(20);
     }
 
-    // 떠 있는 그림문자를 디스코드로 보내고 답장을 입력.
-    // 통과해서 작업 화면이 보이면 true, 통과했는데 작업 화면이 안 보이면 false, 못 푼 채 시간이 끝나면 null
+    // 그림문자가 뜨면 알리고 입력칸에 커서를 둔 뒤, 사람이 PC에서 직접 입력(Enter)하기를 기다림.
+    // 틀려서 그림이 바뀌면 입력칸을 다시 눌러 둠. 통과해서 작업 화면이 보이면 true, 통과했는데 작업 화면이 안 보이면 false, 입력 없이 시간이 끝나면 null
     bool? SolvePicture(IntPtr win, DateTime deadline, CancellationToken t)
     {
-        Wait(300, t); // 그림이 다 그려질 시간
-
-        if (!bot.Configured)
-        {
-            alert("🔐 그림문자가 떴어요. 디스코드 봇이 없어서 직접 입력하기를 기다려요");
-            while (PictureShown(win)) { if (DateTime.Now > deadline) return null; Wait(500, t); }
-            for (var until = DateTime.Now.AddSeconds(10); DateTime.Now < until; Wait(100, t))
-                if (WorkShown(win)) return true;
-            return false;
-        }
-
-        log("🔐 그림문자 → 디스코드로 보냈어요. 답장을 기다려요");
-        string last = bot.Send("🔐 그림문자가 떴어요. 보이는 글자를 답장해 주세요  ('다시' = 새로 찍어 보내기)", Shot(), everyone: true);
+        alert("🔐 그림문자가 떴어요. PC에서 직접 입력해 주세요.");
+        Click(win, "input"); // 키보드에서 손 안 떼고 바로 칠 수 있게 입력칸에 커서를 둠
+        var a = s.Spots["picture"];
+        var area = new Int32Rect(a[0], a[1], a[2], a[3]);
+        var last = Native.Capture(area);
         var waitingSince = DateTime.Now;
-        int wrong = 0, readErrors = 0;
-        while (DateTime.Now < deadline)
+        int wrong = 0;
+        while (PictureShown(win))
         {
-            Wait(1000, t);
+
+            if (DateTime.Now > deadline) { alert("⏰ 그림문자 입력이 없어서 시간이 다 됐어요. 다시 입장할게요."); return null; }
             if (DateTime.Now - waitingSince > TimeSpan.FromSeconds(ReplyRemindSec))
             {
-                // 안전장치: 답장이 계속 없으면 알림음과 함께 다시 알림
-                alert($"⏳ 그림문자 답장을 {(int)(DateTime.Now - waitingSince).TotalSeconds}초째 기다리고 있어요. {(int)(deadline - DateTime.Now).TotalSeconds}초 뒤엔 다시 입장해요.");
+                // 안전장치: 입력이 계속 없으면 다시 알림
+                alert($"⏳ 그림문자 입력을 {(int)(DateTime.Now - waitingSince).TotalSeconds}초째 기다리고 있어요. {(int)(deadline - DateTime.Now).TotalSeconds}초 뒤엔 다시 입장해요.");
                 waitingSince = DateTime.Now;
             }
-
-            (string Id, string Text)? reply;
-            try { reply = bot.NextReply(last); readErrors = 0; }
-            catch (Exception ex) when (ex is not OperationCanceledException || !t.IsCancellationRequested)
+            // 입력이 틀리면 사이트가 새 그림문자를 보여 줌 → 입력칸을 다시 눌러 둬서 바로 다시 칠 수 있게
+            var now = Native.Capture(area);
+            if (ChangeWatch.Changed(last, now, area.Width).Count > now.Length / 4 / PictureChangedPart)
             {
-                // 잠깐 인터넷이 끊기는 정도는 참고, 계속 안 되면 멈춤
-                if (++readErrors >= 15) throw new InvalidOperationException("디스코드 답장을 계속 못 읽어서 멈췄어요: " + ex.Message);
-                log("디스코드 답장 읽기 실패, 다시 시도: " + ex.Message);
-                continue;
+                log($"그림문자가 새로 바뀌었어요 (틀림 {++wrong}번). 입력칸을 다시 눌러 둘게요");
+                Click(win, "input");
+                last = now;
+                waitingSince = DateTime.Now;
             }
-            if (reply is not { } r) continue;
-            last = r.Id;
-            waitingSince = DateTime.Now;
-            if (r.Text == "다시") { last = bot.Send("📷 지금 화면이에요", Shot()); continue; }
-
-            string answer = string.Concat(r.Text.Where(char.IsLetterOrDigit));
-            log($"디스코드 답장 '{answer}' 입력");
-            Click(win, "input");
-            Wait(150, t);
-            Native.TypeText(answer);
-            Wait(150, t);
-            Click(win, "submit");
-            if (AfterSubmit(win, t) is { } passed)
-            {
-                if (passed) Task.Run(() => { try { bot.Send("✅ 통과! 목표 찾는 중이에요"); } catch { /* 알림 실패해도 진행에는 상관없음 */ } });
-                return passed;
-            }
-            last = bot.Send("❌ 통과 못 했어요. 지금 보이는 글자를 다시 보내 주세요", Shot());
-            if (++wrong % 3 == 0) alert($"그림문자를 {wrong}번 연속 통과 못 했어요. 입력칸/입력완료 위치가 맞는지 확인해 주세요.");
+            
+            Wait(300, t);
         }
-        alert("⏰ 그림문자 답장이 없어서 시간이 다 됐어요. 다시 입장할게요.");
-        return null;
+
+        for (var until = DateTime.Now.AddSeconds(10); DateTime.Now < until; Wait(100, t))
+            if (WorkShown(win)) return true;
+        return false;
     }
 
     // 입력완료 뒤: 고정 대기 없이 계속 읽다가 그림문자 창이 사라지고 작업 화면이 보이는 순간 true.

@@ -45,10 +45,6 @@
                             <TextBlock Text="팝업 닫음" FontSize="12" Foreground="{StaticResource SubBrush}"/>
                             <TextBlock x:Name="PopupsText" Text="0" FontSize="24" FontWeight="SemiBold"/>
                         </StackPanel>
-                        <StackPanel>
-                            <TextBlock Text="검색 전 동작" FontSize="12" Foreground="{StaticResource SubBrush}"/>
-                            <TextBlock x:Name="RefreshText" Text="0" FontSize="24" FontWeight="SemiBold"/>
-                        </StackPanel>
                     </UniformGrid>
                     <TextBlock x:Name="ScanText" Margin="0,10,0,0" FontSize="12" Foreground="{StaticResource SubBrush}" Text="화면 검사 시간 -"/>
                 </StackPanel>
@@ -125,7 +121,7 @@
                             <StackPanel>
                                 <TextBlock Text="안전장치" Style="{StaticResource Header}"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,10"
-                                           Text="오래 켜 두는 동안 문제가 생기면 바로 알 수 있게 ③ 탭의 디스코드 봇으로 알림을 보냅니다. 오류로 멈추거나, 기다려도 다음 화면이 안 뜨거나, 팝업이 안 닫히면 항상 알림이 갑니다."/>
+                                           Text="오래 켜 두는 동안 문제가 생기면 바로 알 수 있게 아래 ntfy로 알림을 보냅니다. 오류로 멈추거나, 기다려도 다음 화면이 안 뜨거나, 팝업이 안 닫히면 항상 알림이 갑니다."/>
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Right" Text="분마다" VerticalAlignment="Center" Margin="8,0,0,0"/>
                                     <TextBox x:Name="WatchBox" DockPanel.Dock="Right" Width="56" PreviewTextInput="Digits_PreviewTextInput"
@@ -135,6 +131,20 @@
                                               ToolTip="로그아웃, 다른 페이지로 이동, 세션 만료 등으로 화면이 30% 넘게 바뀌었을 때"/>
                                 </DockPanel>
                                 <CheckBox x:Name="PopupAlertCheck" Margin="0,10,0,0" Content="오류 팝업이 떠도 알림  (10초에 한 번까지)"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="알림 받기 (ntfy)" Style="{StaticResource Header}"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,10"
+                                           Text="성공, 오류 팝업, 안전장치 알림을 알림음과 함께 ntfy로 보냅니다. 휴대폰 ntfy 앱에서 같은 이름을 구독하세요. 목표 클릭 성공은 가장 크게 울립니다. 비워 두면 알림음만 울립니다."/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="테스트 전송" Margin="8,0,0,0" Click="TestNtfy_Click"/>
+                                    <TextBox x:Name="NtfyBox" FontFamily="Consolas" FontSize="12"/>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" FontSize="12" FontFamily="Consolas"
+                                           Text="https://ntfy.sh/아무도 모를 이름"/>
                             </StackPanel>
                         </Border>
 
@@ -150,7 +160,7 @@
                             <StackPanel>
                                 <CheckBox x:Name="ReentryCheck" Content="10분 제한 대응: 창을 닫고 링크로 다시 들어가기" FontWeight="SemiBold"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,12"
-                                           Text="시작하면 링크로 크롬 새 창을 열고 날짜 → 두 번째 선택 → 진행 버튼을 누른 뒤, 그림문자는 디스코드로 보내서 답장을 입력합니다. 그다음 목표를 찾다가 정한 시간이 지나면 창을 닫고 처음부터 다시 들어갑니다. 끄면 원래처럼 지금 화면에서 바로 찾습니다."/>
+                                           Text="시작하면 링크로 크롬 새 창을 열고 날짜 → 두 번째 선택 → 진행 버튼을 누릅니다. 그림문자가 뜨면 알림을 보내고 PC에서 직접 입력하기를 기다린 뒤, 목표를 찾다가 정한 시간이 지나면 창을 닫고 처음부터 다시 들어갑니다. 끄면 원래처럼 지금 화면에서 바로 찾습니다."/>
                                 <TextBlock Text="시작 페이지 링크 (날짜를 고르는 페이지)" Margin="0,0,0,4"/>
                                 <TextBox x:Name="LinkBox" FontFamily="Consolas" FontSize="12"/>
                                 <DockPanel Margin="0,12,0,0">
@@ -206,33 +216,6 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource Card}">
-                            <StackPanel>
-                                <TextBlock Text="디스코드 봇 (그림문자 받기·답장)" Style="{StaticResource Header}"/>
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,10"
-                                           Text="그림문자 사진을 채널에 보내고, 그 채널에 답장한 글자를 입력합니다. 봇이 있으면 성공·오류 알림도 이 채널로 보냅니다. 비워 두면 알림음만 울리고 직접 입력하기를 기다립니다."/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="90"/>
-                                        <ColumnDefinition/>
-                                    </Grid.ColumnDefinitions>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                    </Grid.RowDefinitions>
-                                    <TextBlock Text="봇 토큰" VerticalAlignment="Center"/>
-                                    <PasswordBox x:Name="TokenBox" Grid.Column="1" Padding="6,5" Background="{StaticResource BgBrush}"
-                                                 Foreground="{StaticResource TextBrush}" BorderBrush="{StaticResource LineBrush}" CaretBrush="{StaticResource TextBrush}"/>
-                                    <TextBlock Grid.Row="1" Text="채널 ID" VerticalAlignment="Center" Margin="0,8,0,0"/>
-                                    <DockPanel Grid.Row="1" Grid.Column="1" Margin="0,8,0,0">
-                                        <Button DockPanel.Dock="Right" Content="테스트 전송" Margin="8,0,0,0" Click="TestBot_Click"/>
-                                        <TextBox x:Name="ChannelBox" FontFamily="Consolas" PreviewTextInput="Digits_PreviewTextInput"/>
-                                    </DockPanel>
-                                </Grid>
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0" FontSize="12"
-                                           Text="Developer Portal → Bot에서 'Message Content Intent'를 켜야 답장 글자를 읽을 수 있어요."/>
-                            </StackPanel>
-                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

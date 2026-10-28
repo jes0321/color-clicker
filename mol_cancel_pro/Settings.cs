@@ -25,6 +25,7 @@ public sealed class DetectorSettings
 public sealed class Settings
 {
     public DetectorSettings Target { get; set; } = new() { HueEnabled = true };
+    public string NtfyUrl { get; set; } = ""; // 알림 받을 ntfy 주소 (https://ntfy.sh/이름)
     public bool PopupAlert { get; set; } = true;  // 오류 팝업이 뜨면 알림
     public int IntervalMs { get; set; } = 10;
     public int VerifyMs { get; set; } = 1500;

@@ -43,6 +43,7 @@ public partial class MainWindow : Window
         var s = Settings.Load();
         TargetPanel.Load(s.Target);
         PopupAlertCheck.IsChecked = s.PopupAlert;
+        NtfyBox.Text = s.NtfyUrl;
         IntervalBox.Text = s.IntervalMs.ToString();
         VerifyBox.Text = s.VerifyMs.ToString();
         StopOnSuccessCheck.IsChecked = s.StopOnSuccess;
@@ -55,8 +56,6 @@ public partial class MainWindow : Window
         LoadWaitBox.Text = reentry.LoadWaitMs.ToString();
         StepWaitBox.Text = reentry.StepWaitMs.ToString();
         CycleBox.Text = reentry.CycleSeconds.ToString();
-        TokenBox.Password = reentry.BotToken;
-        ChannelBox.Text = reentry.ChannelId;
         BuildSpotRows();
         UpdateReentryTexts();
         UpdateRunUi();
@@ -187,7 +186,6 @@ public partial class MainWindow : Window
 
     // ---- 재입장 (10분 제한 대응) ----
 
-    DiscordBot Bot => new(TokenBox.Password.Trim(), ChannelBox.Text.Trim());
 
     void StartReentry(Func<IntPtr, RunConfig> make)
     {
@@ -200,7 +198,7 @@ public partial class MainWindow : Window
         if (missing != null) { Tabs.SelectedItem = ReentryTab; ShowStatus("재입장: " + missing); return; }
 
         var cts = reentryRun = new CancellationTokenSource();
-        var runner = new Reentry(r, Bot, engine, make,
+        var runner = new Reentry(r, engine, make,
             log: msg => Dispatcher.BeginInvoke(() => { AddLog(msg); ShowStatus(msg); }),
             alert: msg => Dispatcher.BeginInvoke(() => OnProblem(msg)));
         runStart = DateTime.Now;
@@ -340,15 +338,6 @@ public partial class MainWindow : Window
             text.Text = !reentry.Spots.TryGetValue(key, out var a) ? "없음" : a.Length == 4 ? $"({a[0]}, {a[1]})  {a[2]}×{a[3]}" : $"({a[0]}, {a[1]})";
     }
 
-    async void TestBot_Click(object sender, RoutedEventArgs e)
-    {
-        var bot = Bot;
-        if (!bot.Configured) { ShowStatus("봇 토큰과 채널 ID를 먼저 입력하세요"); return; }
-        ShowStatus("디스코드로 보내는 중…");
-        ShowStatus(await Task.Run(() => { try { bot.Send("🔔 mol_cancel_pro 연결 테스트"); return "디스코드로 보냈어요"; } catch (Exception ex) { return ex.Message; } }));
-        SaveSettings();
-    }
-
     void UpdateRunUi()
     {
         bool on = engine.Running || reentryRun != null;
@@ -367,7 +356,6 @@ public partial class MainWindow : Window
         ClicksText.Text = s.Clicks.ToString("N0");
         SuccessText.Text = s.Successes.ToString("N0");
         PopupsText.Text = s.Popups.ToString("N0");
-        RefreshText.Text = s.Refreshes.ToString("N0");
         if (!engine.Running && reentryRun == null) return;
         if (engine.Running) ScanText.Text = $"화면 검사 시간 {s.ScanMs:F1}ms";
         ElapsedText.Text = (DateTime.Now - runStart).ToString(@"hh\:mm\:ss");
@@ -382,21 +370,27 @@ public partial class MainWindow : Window
         while (logItems.Count > 300) logItems.RemoveAt(logItems.Count - 1);
     }
 
-    // 알림음 + 디스코드 봇으로 메시지 전송 (봇이 없으면 알림음만). 결과는 기록에 남김
-    // everyone: @everyone으로 알림 (목표 클릭 성공, 그림문자가 떴을 때만)
-    async void Notify(string msg, SystemSound sound, bool everyone = false)
+    // 알림음 + ntfy (주소가 있으면). urgent면 휴대폰에서 가장 크게 울림 (목표 클릭 성공). 결과는 기록에 남김
+    async void Notify(string msg, SystemSound sound, bool urgent = false)
     {
         sound.Play();
-        var bot = Bot;
-        if (!bot.Configured) return;
-        AddLog(await Task.Run(() => { try { bot.Send(msg, everyone: everyone); return "알림 보냄"; } catch (Exception ex) { return "알림 전송 실패: " + ex.Message; } }));
+        if (string.IsNullOrWhiteSpace(NtfyBox.Text)) return;
+        AddLog(await Notifier.Send(NtfyBox.Text, msg, urgent) is { } err ? "알림 전송 실패: " + err : "알림 보냄");
+    }
+
+    async void TestNtfy_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(NtfyBox.Text)) { ShowStatus("ntfy 주소를 먼저 넣어 주세요"); return; }
+        ShowStatus("테스트 알림 보내는 중…");
+        ShowStatus(await Notifier.Send(NtfyBox.Text, "🔔 mol_cancel_pro 테스트 알림") is { } err ? "전송 실패: " + err : "테스트 알림을 보냈어요");
+        SaveSettings();
     }
 
     void OnSuccess(int x, int y)
     {
         ShowStatus($"클릭 성공 ({x}, {y})");
         AddLog($"✅ 성공 ({x}, {y})");
-        Notify($"✅ mol_cancel_pro: 클릭 성공 ({x}, {y}) · {DateTime.Now:HH:mm:ss}", SystemSounds.Exclamation, everyone: true);
+        Notify($"✅ mol_cancel_pro: 클릭 성공 ({x}, {y}) · {DateTime.Now:HH:mm:ss}", SystemSounds.Exclamation, urgent: true);
     }
 
     void OnPopup(PopupHit ph)
@@ -443,13 +437,12 @@ public partial class MainWindow : Window
             reentry.LoadWaitMs = Ms(LoadWaitBox, 3000, 0);
             reentry.StepWaitMs = Ms(StepWaitBox, 1000, 0);
             reentry.CycleSeconds = Ms(CycleBox, 570, 30);
-            reentry.BotToken = TokenBox.Password.Trim();
-            reentry.ChannelId = ChannelBox.Text.Trim();
             new Settings
             {
                 Reentry = reentry,
                 Target = TargetPanel.Save(),
                 PopupAlert = PopupAlertCheck.IsChecked == true,
+                NtfyUrl = NtfyBox.Text.Trim(),
                 IntervalMs = Ms(IntervalBox, 10, 1),
                 VerifyMs = Ms(VerifyBox, 1500, 0),
                 StopOnSuccess = StopOnSuccessCheck.IsChecked == true,

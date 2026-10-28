@@ -25,9 +25,6 @@ static class TextFinder
         engine.RecognizeAsync(bmp).AsTask().GetAwaiter().GetResult();
     }
 
-    public static string[] ParseKeywords(string text) =>
-        text.Split(',').Select(k => string.Concat(k.Where(c => !char.IsWhiteSpace(c)))).Where(k => k.Length > 0).ToArray();
-
     // BGRA 버퍼(가로 width)의 box 영역 글자 읽기. 줄마다 단어와 위치 (버퍼 기준 좌표). 인식 불가면 null
     public static List<IList<(string Text, Rect Box)>>? Read(byte[] bgra, int width, Int32Rect box)
     {
