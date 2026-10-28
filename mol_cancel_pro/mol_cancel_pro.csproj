@@ -10,7 +10,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <AssemblyName>nol_cancel_program</AssemblyName>
+    <AssemblyName>mol_cancel_pro</AssemblyName>
     <RootNamespace>ColorClicker</RootNamespace>
   </PropertyGroup>
 

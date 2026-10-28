@@ -45,18 +45,30 @@ public sealed class Settings
     public ReentrySettings Reentry { get; set; } = new();
 
     static readonly string FilePath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "mol_cancel_pro", "settings.json");
+
+    // 프로그램 이름을 바꾸기 전에 쓰던 설정 폴더
+    static readonly string OldFilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "nol_cancel_program", "settings.json");
 
-    // 저장된 설정 → 없으면 실행 파일 옆 settings.json(배포할 때 같이 넣은 설정) → 그것도 없으면 기본값
+    // 저장된 설정 → 예전 이름 폴더의 설정 → 실행 파일 옆 settings.json(배포할 때 같이 넣은 설정) → 그것도 없으면 기본값
     public static Settings Load()
     {
-        foreach (var path in new[] { FilePath, Path.Combine(AppContext.BaseDirectory, "settings.json") })
+        foreach (var path in new[] { FilePath, OldFilePath, Path.Combine(AppContext.BaseDirectory, "settings.json") })
         {
             if (!File.Exists(path)) continue;
-            try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(path)) ?? new(); }
+            try { return RenameOldSpots(JsonSerializer.Deserialize<Settings>(File.ReadAllText(path)) ?? new()); }
             catch { /* 깨진 파일이면 다음 후보 */ }
         }
         return new();
+    }
+
+    // 예전 이름으로 저장된 위치를 새 이름으로 옮김 (등록해 둔 위치를 다시 지정하지 않아도 되게)
+    public static Settings RenameOldSpots(Settings s)
+    {
+        foreach (var (old, now) in new[] { ("book", "go"), ("captcha", "picture") })
+            if (s.Reentry.Spots.Remove(old, out var v)) s.Reentry.Spots.TryAdd(now, v);
+        return s;
     }
 
     public void Save()

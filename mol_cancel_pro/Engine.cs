@@ -332,7 +332,7 @@ public sealed class Engine
 {
     const int PopupCooldownMs = 200; // 팝업이 사라지는 도중에 또 눌러서 그 밑을 클릭하지 않도록
     const int NoButtonWaitMs = 1000; // 여러 번 읽어도 버튼을 못 찾았으면 잠시 뒤 다시 시도
-    const double WatchChangedRatio = 0.3; // 감시 화면이 이만큼 넘게 바뀌면 경고 (좌석 몇 칸 바뀌는 정도는 무시)
+    const double WatchChangedRatio = 0.3; // 감시 화면이 이만큼 넘게 바뀌면 경고 (목표 몇 칸 바뀌는 정도는 무시)
 
     volatile bool running;
     CancellationTokenSource? cts;

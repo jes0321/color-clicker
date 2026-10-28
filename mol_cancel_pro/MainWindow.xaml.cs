@@ -103,7 +103,7 @@ public partial class MainWindow : Window
         return IntPtr.Zero;
     }
 
-    // 오류 팝업은 좌석 찾는 구역을 그대로 감시하므로 F6/F7은 항상 목표 설정에 적용
+    // 오류 팝업은 목표 찾는 구역을 그대로 감시하므로 F6/F7은 항상 목표 설정에 적용
     TargetEditor ActiveEditor => TargetPanel;
 
     bool ChangeMode => true; // 오류 팝업은 항상 화면 변화 + 글자 인식
@@ -202,7 +202,7 @@ public partial class MainWindow : Window
                 else if (ErrorOnlyCheck.IsChecked == true && errorWords.Length == 0) error = "오류 팝업: 오류 문구를 입력하거나 체크를 끄세요";
                 else
                 {
-                    var region = target.Region; // 좌석 찾는 구역 = 오류 팝업 감시 구역
+                    var region = target.Region; // 목표 찾는 구역 = 오류 팝업 감시 구역
                     var click = popupClick;
                     double ratio = ChangeSlider.Value / 100;
                     makePopup = () => new ChangeWatch
@@ -262,10 +262,10 @@ public partial class MainWindow : Window
     void StartReentry(Func<IntPtr, RunConfig> make)
     {
         var r = reentry;
-        string? missing = r.Link.Length == 0 ? "상품 페이지 링크를 넣어 주세요"
+        string? missing = r.Link.Length == 0 ? "시작 페이지 링크를 넣어 주세요"
             : r.Window == null ? "크롬 창을 등록해 주세요"
             : Reentry.SpotList.FirstOrDefault(x => !x.Optional && !r.Spots.ContainsKey(x.Key)) is { Key: not null } m ? $"'{m.Label}' 위치를 지정해 주세요"
-            : !TextFinder.Available ? "이 PC는 글자 인식이 없어서 보안문자 창을 알아볼 수 없어요"
+            : !TextFinder.Available ? "이 PC는 글자 인식이 없어서 그림문자 창을 알아볼 수 없어요"
             : null;
         if (missing != null) { Tabs.SelectedItem = ReentryTab; ShowStatus("재입장: " + missing); return; }
 
@@ -289,7 +289,7 @@ public partial class MainWindow : Window
                 if (problem != null) OnProblem(problem);
             });
         }) { IsBackground = true };
-        th.SetApartmentState(ApartmentState.STA); // 보안문자 사진(PNG) 만들 때 WPF 이미지 사용
+        th.SetApartmentState(ApartmentState.STA); // 그림문자 사진(PNG) 만들 때 WPF 이미지 사용
         th.Start();
     }
 
@@ -330,7 +330,7 @@ public partial class MainWindow : Window
 
     async void PickWindow_Click(object sender, RoutedEventArgs e)
     {
-        var ov = await RunOverlay(OverlayWindow.Mode.Point, "예매할 크롬 창의 아무 곳이나 클릭하세요");
+        var ov = await RunOverlay(OverlayWindow.Mode.Point, "작업할 크롬 창의 아무 곳이나 클릭하세요");
         if (ov?.SelectedPoint is not { } p) return;
         Hide(); // 다시 나타난 이 창이 그 자리를 가리지 않게 잠깐 숨기고 확인
         await Task.Delay(150);
@@ -415,7 +415,7 @@ public partial class MainWindow : Window
         var bot = Bot;
         if (!bot.Configured) { ShowStatus("봇 토큰과 채널 ID를 먼저 입력하세요"); return; }
         ShowStatus("디스코드로 보내는 중…");
-        ShowStatus(await Task.Run(() => { try { bot.Send("🔔 nol_cancel_program 연결 테스트"); return "디스코드로 보냈어요"; } catch (Exception ex) { return ex.Message; } }));
+        ShowStatus(await Task.Run(() => { try { bot.Send("🔔 mol_cancel_pro 연결 테스트"); return "디스코드로 보냈어요"; } catch (Exception ex) { return ex.Message; } }));
         SaveSettings();
     }
 
@@ -465,7 +465,7 @@ public partial class MainWindow : Window
     {
         ShowStatus($"클릭 성공 ({x}, {y})");
         AddLog($"✅ 성공 ({x}, {y})");
-        Notify($"✅ nol_cancel_program: 클릭 성공 ({x}, {y}) · {DateTime.Now:HH:mm:ss}", SystemSounds.Exclamation);
+        Notify($"✅ mol_cancel_pro: 클릭 성공 ({x}, {y}) · {DateTime.Now:HH:mm:ss}", SystemSounds.Exclamation);
     }
 
     void OnPopup(PopupHit ph)
@@ -488,7 +488,7 @@ public partial class MainWindow : Window
 
         if (PopupAlertCheck.IsChecked != true || DateTime.Now - lastPopupAlert < TimeSpan.FromSeconds(10)) return; // 같은 팝업 반복 시 알림 폭탄 방지
         lastPopupAlert = DateTime.Now;
-        Notify($"⚠️ nol_cancel_program: 오류 팝업 감지 → {what} · {DateTime.Now:HH:mm:ss}", SystemSounds.Asterisk);
+        Notify($"⚠️ mol_cancel_pro: 오류 팝업 감지 → {what} · {DateTime.Now:HH:mm:ss}", SystemSounds.Asterisk);
     }
 
     const int StuckCount = 4, StuckWindowSec = 15;
@@ -500,7 +500,7 @@ public partial class MainWindow : Window
     {
         ShowStatus(problem);
         AddLog("⚠️ " + problem);
-        Notify($"🚨 nol_cancel_program: {problem} · {DateTime.Now:HH:mm:ss}", SystemSounds.Hand);
+        Notify($"🚨 mol_cancel_pro: {problem} · {DateTime.Now:HH:mm:ss}", SystemSounds.Hand);
     }
 
     void SaveSettings()

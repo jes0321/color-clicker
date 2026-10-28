@@ -2,7 +2,7 @@ using System.Windows;
 
 namespace ColorClicker;
 
-// 커서가 있는 "화면 영역"(예: 회색 좌석판) 자동 감지.
+// 커서가 있는 "화면 영역"(예: 회색 검색 화면) 자동 감지.
 // 커서 주변 색 중 가장 넓게 이어진 색을 배경으로 보고, 그 배경이 이어진 범위를 감싸는 사각형을 반환.
 // 배경이 다른 옆 패널(흰 범례 등)은 이어지지 않으므로 빠짐
 public static class AreaFinder

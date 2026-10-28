@@ -13,10 +13,12 @@ sealed class DiscordBot(string token, string channelId)
 
     public bool Configured => token.Length > 0 && channelId.Length > 0;
 
-    // 보낸 메시지 id
-    public string Send(string text, byte[]? png = null)
+    // 보낸 메시지 id. everyone이면 앞에 @everyone을 붙여 모두에게 알림이 울리게 함 (봇에 '모든 사람 멘션하기' 권한 필요)
+    public string Send(string text, byte[]? png = null, bool everyone = false)
     {
-        string json = JsonSerializer.Serialize(new { content = text });
+        string json = everyone
+            ? JsonSerializer.Serialize(new { content = "@everyone " + text, allowed_mentions = new { parse = new[] { "everyone" } } })
+            : JsonSerializer.Serialize(new { content = text });
         using var res = Call(() =>
         {
             var req = new HttpRequestMessage(HttpMethod.Post, $"{Api}/channels/{channelId}/messages");
@@ -28,7 +30,7 @@ sealed class DiscordBot(string token, string channelId)
                 req.Content = new MultipartFormDataContent
                 {
                     { new StringContent(json, Encoding.UTF8, "application/json"), "payload_json" },
-                    { file, "files[0]", "captcha.png" },
+                    { file, "files[0]", "picture.png" },
                 };
             }
             return req;

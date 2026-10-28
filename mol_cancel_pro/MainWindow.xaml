@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:ColorClicker"
-        Title="nol_cancel_program" Icon="app.ico" Width="1080" Height="820" MinWidth="940" MinHeight="620"
+        Title="mol_cancel_pro" Icon="app.ico" Width="1080" Height="820" MinWidth="940" MinHeight="620"
         WindowStartupLocation="CenterScreen" FontFamily="Malgun Gothic" FontSize="14"
         Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}">
     <Grid Margin="20">
@@ -75,7 +75,7 @@
         <!-- 왼쪽: 설정 -->
         <DockPanel Grid.Column="0">
             <StackPanel DockPanel.Dock="Top" Margin="2,0,0,14">
-                <TextBlock Text="nol_cancel_program" FontSize="22" FontWeight="SemiBold"/>
+                <TextBlock Text="mol_cancel_pro" FontSize="22" FontWeight="SemiBold"/>
                 <TextBlock Margin="0,2,0,0" Foreground="{StaticResource SubBrush}"
                            Text="화면에서 원하는 색이 나타나면 바로 클릭합니다. 왼쪽 탭을 ① → ④ 순서로 설정하세요."/>
             </StackPanel>
@@ -95,7 +95,7 @@
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <CheckBox x:Name="PopupCheck" Content="오류 팝업 자동으로 닫기" FontWeight="SemiBold"/>
-                                <!-- nol_cancel_program은 항상 '화면 변화 + 글자 인식', 감시 구역 = 좌석 찾는 구역 -->
+                                <!-- mol_cancel_pro는 항상 '화면 변화 + 글자 인식', 감시 구역 = 목표 찾는 구역 -->
                                 <StackPanel Margin="0,12,0,0" Visibility="Collapsed">
                                     <RadioButton x:Name="PopupColorRadio" GroupName="PopupMode" Click="PopupMode_Click"
                                                  Content="버튼 색으로 찾기  — 팝업 버튼 색이 보이면 그 버튼을 클릭"/>
@@ -111,7 +111,7 @@
                             <StackPanel>
                                 <TextBlock Text="화면 변화 감지" Style="{StaticResource Header}"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
-                                           Text="좌석 찾는 구역(① 목표에서 정한 구역)을 그대로 감시합니다. 시작할 때 화면을 기억해 두고, 정한 비율 이상 바뀌면 팝업이 뜬 것으로 봅니다. 바뀐 부분의 글자를 읽어(OCR) 버튼을 찾아 클릭합니다. 이 프로그램 창이 그 구역을 가리지 않게 두세요."/>
+                                           Text="목표 찾는 구역(① 목표에서 정한 구역)을 그대로 감시합니다. 시작할 때 화면을 기억해 두고, 정한 비율 이상 바뀌면 팝업이 뜬 것으로 봅니다. 바뀐 부분의 글자를 읽어(OCR) 버튼을 찾아 클릭합니다. 이 프로그램 창이 그 구역을 가리지 않게 두세요."/>
 
                                 <TextBlock Text="찾을 버튼 글자  (쉼표로 구분, 앞에 쓴 것 우선)" Margin="0,14,0,4"/>
                                 <TextBox x:Name="KeywordsBox"/>
@@ -143,7 +143,7 @@
                                         <ColumnDefinition Width="40"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="변화 기준 (%)" VerticalAlignment="Center"
-                                               ToolTip="감시 구역의 몇 % 이상이 바뀌어야 팝업으로 볼지. 좌석 몇 칸 바뀌는 정도는 무시되게 넉넉히"/>
+                                               ToolTip="감시 구역의 몇 % 이상이 바뀌어야 팝업으로 볼지. 목표 몇 칸 바뀌는 정도는 무시되게 넉넉히"/>
                                     <Slider x:Name="ChangeSlider" Grid.Column="1" Minimum="1" Maximum="50"
                                             IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center"/>
                                     <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=ChangeSlider}"
@@ -211,16 +211,16 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 재입장 · 보안문자 -->
-            <TabItem x:Name="ReentryTab" Header="④ 재입장 · 보안문자">
+            <!-- 재입장 · 그림문자 -->
+            <TabItem x:Name="ReentryTab" Header="④ 재입장 · 그림문자">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <CheckBox x:Name="ReentryCheck" Content="10분 제한 대응: 창을 닫고 링크로 다시 들어가기" FontWeight="SemiBold"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,12"
-                                           Text="시작하면 링크로 크롬 새 창을 열고 날짜 → 회차 → 예매하기를 누른 뒤, 보안문자는 디스코드로 보내서 답장을 입력합니다. 그다음 좌석을 찾다가 정한 시간이 지나면 창을 닫고 처음부터 다시 들어갑니다. 끄면 원래처럼 지금 화면에서 바로 찾습니다."/>
-                                <TextBlock Text="상품 페이지 링크 (날짜를 고르는 페이지)" Margin="0,0,0,4"/>
+                                           Text="시작하면 링크로 크롬 새 창을 열고 날짜 → 두 번째 선택 → 진행 버튼을 누른 뒤, 그림문자는 디스코드로 보내서 답장을 입력합니다. 그다음 목표를 찾다가 정한 시간이 지나면 창을 닫고 처음부터 다시 들어갑니다. 끄면 원래처럼 지금 화면에서 바로 찾습니다."/>
+                                <TextBlock Text="시작 페이지 링크 (날짜를 고르는 페이지)" Margin="0,0,0,4"/>
                                 <TextBox x:Name="LinkBox" FontFamily="Consolas" FontSize="12"/>
                                 <DockPanel Margin="0,12,0,0">
                                     <Button DockPanel.Dock="Right" Content="크롬 창 등록" Click="PickWindow_Click"/>
@@ -228,7 +228,7 @@
                                     <TextBlock x:Name="WindowText" Foreground="{StaticResource SubBrush}" VerticalAlignment="Center"/>
                                 </DockPanel>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" FontSize="12"
-                                           Text="예매할 크롬 창을 원하는 위치·크기로 둔 다음 등록하세요. 다시 열 때마다 이 위치로 맞추기 때문에 아래 지점과 좌석 구역이 어긋나지 않습니다."/>
+                                           Text="작업할 크롬 창을 원하는 위치·크기로 둔 다음 등록하세요. 다시 열 때마다 이 위치로 맞추기 때문에 아래 지점과 검색 구역이 어긋나지 않습니다."/>
                                 <Grid Margin="0,12,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="230"/>
@@ -247,7 +247,7 @@
                                     <TextBlock Grid.Row="2" Text="다시 입장하는 시간 (초)" VerticalAlignment="Center" Margin="0,8,0,0"/>
                                     <TextBox x:Name="CycleBox" Grid.Row="2" Grid.Column="1" Margin="0,8,0,0" PreviewTextInput="Digits_PreviewTextInput"/>
                                     <TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource Hint}" Margin="10,8,0,0" VerticalAlignment="Center" FontSize="12"
-                                               Text="예매하기를 누른 때부터. 10분(600초) 제한보다 조금 짧게"/>
+                                               Text="진행 버튼을 누른 때부터. 10분(600초) 제한보다 조금 짧게"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -256,16 +256,16 @@
                             <StackPanel>
                                 <TextBlock Text="누를 위치" Style="{StaticResource Header}"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,10"
-                                           Text="크롬 창을 등록한 위치에 둔 채로, 각 항목의 '지정'을 눌러 화면에서 그 위치를 클릭하세요. 보안문자 그림은 드래그로 구역을 지정합니다."/>
+                                           Text="크롬 창을 등록한 위치에 둔 채로, 각 항목의 '지정'을 눌러 화면에서 그 위치를 클릭하세요. 그림문자 그림은 드래그로 구역을 지정합니다."/>
                                 <StackPanel x:Name="SpotPanel"/>
                             </StackPanel>
                         </Border>
 
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="보안문자 통과 후 마우스 동작 (좌석 찾기 전)" Style="{StaticResource Header}"/>
+                                <TextBlock Text="그림문자 통과 후 마우스 동작 (목표 찾기 전)" Style="{StaticResource Header}"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,10"
-                                           Text="좌석 화면에서 구역 고르기, 확대, 스크롤처럼 좌석을 찾기 전에 할 동작을 녹화해 두면, 보안문자를 통과할 때마다 같은 속도로 그대로 재생합니다. 클릭·드래그·휠·이동을 모두 녹화하고 키보드는 녹화하지 않습니다. '녹화 시작'을 누르고 크롬 창에서 동작한 뒤 F9를 누르면 끝납니다."/>
+                                           Text="작업 화면에서 구역 고르기, 확대, 스크롤처럼 목표를 찾기 전에 할 동작을 녹화해 두면, 그림문자를 통과할 때마다 같은 속도로 그대로 재생합니다. 클릭·드래그·휠·이동을 모두 녹화하고 키보드는 녹화하지 않습니다. '녹화 시작'을 누르고 크롬 창에서 동작한 뒤 F9를 누르면 끝납니다."/>
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Content="지우기" Style="{StaticResource IconButton}" Margin="8,0,0,0" Click="ClearMacro_Click"/>
                                     <Button DockPanel.Dock="Right" Content="재생 테스트" Margin="8,0,0,0" Click="PlayMacro_Click"/>
@@ -277,9 +277,9 @@
 
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="디스코드 봇 (보안문자 받기·답장)" Style="{StaticResource Header}"/>
+                                <TextBlock Text="디스코드 봇 (그림문자 받기·답장)" Style="{StaticResource Header}"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,10"
-                                           Text="보안문자 사진을 채널에 보내고, 그 채널에 답장한 글자를 입력합니다. 봇이 있으면 성공·오류 알림도 이 채널로 보냅니다. 비워 두면 알림음만 울리고 직접 입력하기를 기다립니다."/>
+                                           Text="그림문자 사진을 채널에 보내고, 그 채널에 답장한 글자를 입력합니다. 봇이 있으면 성공·오류 알림도 이 채널로 보냅니다. 비워 두면 알림음만 울리고 직접 입력하기를 기다립니다."/>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="90"/>

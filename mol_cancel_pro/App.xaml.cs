@@ -12,10 +12,10 @@ public partial class App : Application
         if (e.Args.Contains("--selftest")) { Shutdown(SelfTest.Run() == 0 && SelfTest.ReentryTests() ? 0 : 1); return; }
 
         // 두 개가 켜지면 단축키(F6~F8)가 먼저 켠 쪽으로만 가서 헷갈리므로 하나만 허용
-        single = new Mutex(true, "nol_cancel_program.SingleInstance", out bool first);
+        single = new Mutex(true, "mol_cancel_pro.SingleInstance", out bool first);
         if (!first)
         {
-            MessageBox.Show("nol_cancel_program이 이미 실행 중입니다.", "nol_cancel_program");
+            MessageBox.Show("mol_cancel_pro가 이미 실행 중입니다.", "mol_cancel_pro");
             Shutdown();
             return;
         }
@@ -46,6 +46,14 @@ static class SelfTest
 
         try { DiscordBot.PickReply(Msgs("""[{"id":"1","content":"","author":{"id":"u"}}]""")); ok = false; }
         catch (InvalidOperationException) { } // Message Content Intent가 꺼져 있으면 글이 비어서 옴
+
+        // 예전 위치 이름 → 새 이름 (이미 새 이름이 있으면 그대로 둠)
+        var old = new Settings();
+        old.Reentry.Spots["book"] = [1, 2];
+        old.Reentry.Spots["captcha"] = [3, 4, 5, 6];
+        old.Reentry.Spots["date"] = [7, 8];
+        var spots = Settings.RenameOldSpots(old).Reentry.Spots;
+        ok &= spots.Count == 3 && spots["go"][0] == 1 && spots["picture"].Length == 4 && spots.ContainsKey("date") && !spots.ContainsKey("book");
         return ok;
     }
 
@@ -109,13 +117,13 @@ static class SelfTest
             words.Select((w, i) => (w, new Rect(i * 50, y, 40, 20))).ToList();
         var keys = TextFinder.ParseKeywords("확인, 닫기 , OK");
         ok &= keys.SequenceEqual(["확인", "닫기", "OK"])
-           && TextFinder.Pick([Line(10, "좌석을", "확인해", "주세요"), Line(80, "확", "인")], keys) == new Point(45, 90)  // 문구보다 단독 버튼, "확 인"처럼 끊겨도
-           && TextFinder.Pick([Line(10, "좌석을", "확인해", "주세요")], keys) == new Point(70, 20)                       // 버튼이 없으면 문구 속 글자라도
+           && TextFinder.Pick([Line(10, "목표를", "확인해", "주세요"), Line(80, "확", "인")], keys) == new Point(45, 90)  // 문구보다 단독 버튼, "확 인"처럼 끊겨도
+           && TextFinder.Pick([Line(10, "목표를", "확인해", "주세요")], keys) == new Point(70, 20)                       // 버튼이 없으면 문구 속 글자라도
            && TextFinder.Pick([Line(80, "닫기"), Line(80, "확인")], keys) == new Point(20, 90)                           // 둘 다 버튼이면 앞에 적은 글자
            && TextFinder.Pick([Line(10, "ok")], keys) == new Point(20, 20)                                                // 대소문자 무시
-           && TextFinder.Pick([Line(10, "좌석을", "확인해"), Line(80, "확인|")], keys) == new Point(20, 90)                // 기호가 붙어 읽혀도 단독 버튼
+           && TextFinder.Pick([Line(10, "목표를", "확인해"), Line(80, "확인|")], keys) == new Point(20, 90)                // 기호가 붙어 읽혀도 단독 버튼
            && TextFinder.Pick([Line(10, "취소")], keys) == null
-           && TextFinder.ContainsAny([Line(10, "이미", "선택된", "좌석입니다")], ["실패", "선택된"])  // 오류 문구 있음
+           && TextFinder.ContainsAny([Line(10, "이미", "선택된", "목표입니다")], ["실패", "선택된"])  // 오류 문구 있음
            && !TextFinder.ContainsAny([Line(10, "결제를", "진행합니다")], ["실패", "이미"]);         // 성공 화면은 오류 아님
 
         // X 버튼 찾기: 60x60 흰 팝업, 회색 테두리, 오른쪽 위 (40..49, 10..19)에 검은 X
@@ -135,7 +143,7 @@ static class SelfTest
     public static bool AreaTests()
     {
         bool ok = true;
-        // 영역 자동 감지: 왼쪽 회색 좌석판(흰 좌석 7px, 간격 2px, 보라 좌석 하나) + 오른쪽 흰 패널(보라 범례)
+        // 영역 자동 감지: 왼쪽 회색 검색 화면(흰 목표 7px, 간격 2px, 보라 목표 하나) + 오른쪽 흰 패널(보라 범례)
         const int AW = 400, AH = 240;
         var scr = new byte[AW * AH * 4];
         void Fill(int x0, int y0, int w, int h, byte r, byte g, byte b)
@@ -143,18 +151,18 @@ static class SelfTest
             for (int y = y0; y < y0 + h; y++) for (int x = x0; x < x0 + w; x++) { int i = (y * AW + x) * 4; scr[i] = b; scr[i + 1] = g; scr[i + 2] = r; }
         }
         Fill(0, 0, AW, AH, 255, 255, 255);                 // 페이지 흰 배경
-        Fill(10, 10, 270, 220, 138, 138, 138);              // 회색 좌석판 (10..279, 10..229)
+        Fill(10, 10, 270, 220, 138, 138, 138);              // 회색 검색 화면 (10..279, 10..229)
         for (int y = 40; y + 7 <= 220; y += 9) for (int x = 30; x + 7 <= 260; x += 9) Fill(x, y, 7, 7, 250, 250, 250);
-        Fill(120, 103, 7, 7, 130, 100, 220);                // 좌석판 안 보라 좌석
+        Fill(120, 103, 7, 7, 130, 100, 220);                // 검색 화면 안 보라 목표
         Fill(320, 60, 10, 10, 130, 100, 220);               // 오른쪽 패널의 보라 범례
         Int32Rect? board = new Int32Rect(10, 10, 270, 220);
         ok &= AreaFinder.Find(scr, AW, AH, 25, 25) == board  // 회색 바탕 위에서
-           && AreaFinder.Find(scr, AW, AH, 33, 43) == board  // 흰 좌석 위에서 눌러도 좌석판 전체
+           && AreaFinder.Find(scr, AW, AH, 33, 43) == board  // 흰 목표 위에서 눌러도 검색 화면 전체
            && AreaFinder.Find(scr, AW, AH, 350, 150) != board; // 오른쪽 패널에서 누르면 다른 영역
-        var seats = new Detector { Region = board.Value, HueEnabled = true, Hue = 260, HueRange = 30, MinSize = 3, Priority = (15, 15) };
+        var targets = new Detector { Region = board.Value, HueEnabled = true, Hue = 260, HueRange = 30, MinSize = 3, Priority = (15, 15) };
         var areaBuf = new byte[board.Value.Width * board.Value.Height * 4];
         for (int y = 0; y < board.Value.Height; y++) Buffer.BlockCopy(scr, ((y + 10) * AW + 10) * 4, areaBuf, y * board.Value.Width * 4, board.Value.Width * 4);
-        ok &= seats.Find(areaBuf) == (113, 96);              // 좌석판 안 보라 좌석만 (범례는 영역 밖)
+        ok &= targets.Find(areaBuf) == (113, 96);              // 검색 화면 안 보라 목표만 (범례는 영역 밖)
         return ok;
     }
 }
