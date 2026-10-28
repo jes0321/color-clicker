@@ -12,10 +12,17 @@ namespace ColorClicker;
 public partial class MainWindow : Window
 {
     const int HK_REGION = 1, HK_COLOR = 2, HK_RUN = 3;
+    // 오류 팝업에서 누를 버튼 글자 (앞이 우선, 띄어쓰기 없이). 팝업을 닫거나 다시 시도하는 버튼만.
+    // 취소·다음·이동·나가기·돌아가기처럼 진행 중인 화면을 벗어날 수 있는 버튼은 일부러 뺌
+    static readonly string[] PopupKeywords =
+    [
+        "확인", "닫기", "OK", "예", "네", "알겠습니다", "확인했습니다", "다시시도", "재시도", "계속", "계속하기",
+        "Close", "Confirm", "Yes", "Retry", "Continue", "Gotit",
+    ];
+    const double PopupChangedRatio = 0.03; // 창의 3% 넘게 바뀌면 팝업 후보 (덮개 없는 작은 팝업도 잡히게)
 
     readonly Engine engine = new();
     bool overlayOpen;
-    (int X, int Y)? popupClick; // 화면 변화 감지에서 글자를 못 찾았을 때 누를 위치
     DateTime lastPopupAlert, runStart;
     bool wasRunning;
     readonly ObservableCollection<string> logItems = new();
@@ -27,7 +34,6 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         TargetPanel.Changed += SaveSettings;
-        PopupPanel.Changed += SaveSettings;
         engine.Succeeded += (x, y) => Dispatcher.BeginInvoke(() => OnSuccess(x, y));
         engine.PopupDetected += ph => Dispatcher.BeginInvoke(() => OnPopup(ph));
         engine.Problem += msg => Dispatcher.BeginInvoke(() => OnProblem(msg));
@@ -36,21 +42,7 @@ public partial class MainWindow : Window
 
         var s = Settings.Load();
         TargetPanel.Load(s.Target);
-        PopupPanel.Load(s.Popup);
-        PopupCheck.IsChecked = s.PopupEnabled;
-        PopupChangeRadio.IsChecked = s.PopupByChange;
-        PopupColorRadio.IsChecked = !s.PopupByChange;
-        if (s.PopupClickX is int cx && s.PopupClickY is int cy) popupClick = (cx, cy);
-        ChangeSlider.Value = s.PopupChangePercent;
-        KeywordsBox.Text = s.PopupKeywords;
-        ErrorOnlyCheck.IsChecked = s.PopupErrorOnly;
-        ErrorWordsBox.Text = s.PopupErrorWords;
-        CloseXCheck.IsChecked = s.PopupCloseX;
         PopupAlertCheck.IsChecked = s.PopupAlert;
-        OcrStatusText.Text = TextFinder.Available
-            ? "이 PC에서 글자 인식을 쓸 수 있습니다."
-            : "이 PC에는 Windows 글자 인식(한국어)이 없어 '못 찾으면 누를 위치'만 사용합니다. 설정 → 시간 및 언어 → 언어에서 한국어 기능을 추가하면 쓸 수 있습니다.";
-        UpdatePopupMode();
         IntervalBox.Text = s.IntervalMs.ToString();
         VerifyBox.Text = s.VerifyMs.ToString();
         StopOnSuccessCheck.IsChecked = s.StopOnSuccess;
@@ -91,54 +83,13 @@ public partial class MainWindow : Window
         if (msg != Native.WM_HOTKEY) return IntPtr.Zero;
         switch (wParam.ToInt32())
         {
-            case HK_REGION: ActiveEditor.SelectRegion(); break;
-            case HK_COLOR:
-                if (ActiveEditor == PopupPanel && ChangeMode) PickPopupClick();
-                else ActiveEditor.PickColor();
-                break;
+            case HK_REGION: TargetPanel.SelectRegion(); break;
+            case HK_COLOR: TargetPanel.PickColor(); break;
             case HK_RUN: ToggleRun(); break;
             case HK_MACRO: if (recording != null) StopRecording(); break;
         }
         handled = true;
         return IntPtr.Zero;
-    }
-
-    // 오류 팝업은 목표 찾는 구역을 그대로 감시하므로 F6/F7은 항상 목표 설정에 적용
-    TargetEditor ActiveEditor => TargetPanel;
-
-    bool ChangeMode => true; // 오류 팝업은 항상 화면 변화 + 글자 인식
-
-    // ---- 오류 팝업 감지 방식 ----
-
-    void PopupMode_Click(object sender, RoutedEventArgs e)
-    {
-        UpdatePopupMode();
-        SaveSettings();
-    }
-
-    void PickPopupClick_Click(object sender, RoutedEventArgs e) => PickPopupClick();
-
-    void ClearPopupClick_Click(object sender, RoutedEventArgs e)
-    {
-        popupClick = null;
-        UpdatePopupMode();
-        SaveSettings();
-    }
-
-    async void PickPopupClick()
-    {
-        var ov = await RunOverlay(OverlayWindow.Mode.Point, "팝업의 닫기(확인) 버튼을 클릭하세요");
-        if (ov?.SelectedPoint is not { } p) return;
-        popupClick = p;
-        UpdatePopupMode();
-        SaveSettings();
-    }
-
-    void UpdatePopupMode()
-    {
-        ChangeCard.Visibility = ChangeMode ? Visibility.Visible : Visibility.Collapsed;
-        PopupPanel.RegionOnly = ChangeMode;
-        PopupClickText.Text = popupClick is { } p ? $"({p.X}, {p.Y})" : "없음";
     }
 
     protected override void OnClosed(EventArgs e)
@@ -186,34 +137,7 @@ public partial class MainWindow : Window
 
         var target = TargetPanel.Build("목표", out var error);
         if (target == null) { Tabs.SelectedIndex = 0; ShowStatus(error!); return; }
-        // 재입장 때마다 새로 만들어야 해서(팝업 감시는 시작 화면을 기억함) 만드는 함수로 둠
-        Func<IPopupWatch>? makePopup = null;
-        if (PopupCheck.IsChecked == true)
-        {
-            if (!ChangeMode)
-                makePopup = PopupPanel.Build("오류 팝업", out error) is { } d ? () => new ColorWatch(d) : null;
-            else
-            {
-                var keywords = TextFinder.Available ? TextFinder.ParseKeywords(KeywordsBox.Text) : [];
-                var errorWords = ErrorOnlyCheck.IsChecked == true ? TextFinder.ParseKeywords(ErrorWordsBox.Text) : [];
-                bool closeX = CloseXCheck.IsChecked == true;
-                if (keywords.Length == 0 && popupClick == null && !closeX) error = "오류 팝업: 버튼 글자, 누를 위치, X 버튼 중 하나는 있어야 합니다";
-                else if (ErrorOnlyCheck.IsChecked == true && !TextFinder.Available) error = "오류 팝업: 이 PC는 글자 인식이 없어 '오류 문구 확인'을 쓸 수 없습니다";
-                else if (ErrorOnlyCheck.IsChecked == true && errorWords.Length == 0) error = "오류 팝업: 오류 문구를 입력하거나 체크를 끄세요";
-                else
-                {
-                    var region = target.Region; // 목표 찾는 구역 = 오류 팝업 감시 구역
-                    var click = popupClick;
-                    double ratio = ChangeSlider.Value / 100;
-                    makePopup = () => new ChangeWatch
-                    {
-                        Region = region, Keywords = keywords, ErrorWords = errorWords,
-                        ClickPoint = click, CloseX = closeX, MinChangedRatio = ratio,
-                    };
-                }
-            }
-            if (makePopup == null) { Tabs.SelectedItem = PopupTab; ShowStatus(error!); return; }
-        }
+        if (!TextFinder.Available) { ShowStatus("이 PC에는 Windows 글자 인식(한국어)이 없어서 오류 팝업을 읽을 수 없어요. 설정 → 시간 및 언어 → 언어에서 한국어를 추가해 주세요."); return; }
 
         int interval = Ms(IntervalBox, 10, 1), verify = Ms(VerifyBox, 1500, 0);
         int watch = WatchCheck.IsChecked == true ? Ms(WatchBox, 3, 1) : 0;
@@ -223,7 +147,13 @@ public partial class MainWindow : Window
         {
             Target = tgt,
             Window = window,
-            Popup = makePopup?.Invoke(),
+            // 오류 팝업은 항상 창 전체를 감시 (재입장 때마다 새 창이라 새로 만듦: 감시는 시작 화면을 기억함)
+            Popup = new ChangeWatch
+            {
+                Region = Native.OnScreen(Native.WindowBounds(window)),
+                Keywords = PopupKeywords,
+                MinChangedRatio = PopupChangedRatio,
+            },
             IntervalMs = interval,
             VerifyMs = verify,
             RestoreCursor = restore,
@@ -519,16 +449,6 @@ public partial class MainWindow : Window
             {
                 Reentry = reentry,
                 Target = TargetPanel.Save(),
-                Popup = PopupPanel.Save(),
-                PopupEnabled = PopupCheck.IsChecked == true,
-                PopupByChange = ChangeMode,
-                PopupClickX = popupClick?.X,
-                PopupClickY = popupClick?.Y,
-                PopupChangePercent = (int)ChangeSlider.Value,
-                PopupKeywords = KeywordsBox.Text,
-                PopupErrorOnly = ErrorOnlyCheck.IsChecked == true,
-                PopupErrorWords = ErrorWordsBox.Text,
-                PopupCloseX = CloseXCheck.IsChecked == true,
                 PopupAlert = PopupAlertCheck.IsChecked == true,
                 IntervalMs = Ms(IntervalBox, 10, 1),
                 VerifyMs = Ms(VerifyBox, 1500, 0),

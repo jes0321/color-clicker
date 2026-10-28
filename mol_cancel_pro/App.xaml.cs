@@ -47,6 +47,12 @@ static class SelfTest
         try { DiscordBot.PickReply(Msgs("""[{"id":"1","content":"","author":{"id":"u"}}]""")); ok = false; }
         catch (InvalidOperationException) { } // Message Content Intent가 꺼져 있으면 글이 비어서 옴
 
+        // 오류 팝업 글자는 가운데부터 읽음: 가운데와 겹치는 부분 → 전체. 이미 가운데 안이거나 안 겹치면 전체만
+        var watch = new ChangeWatch { Region = new Int32Rect(0, 0, 1000, 800) };
+        ok &= watch.CenterFirst(new Int32Rect(0, 0, 1000, 800)).SequenceEqual([new Int32Rect(200, 120, 600, 560), new Int32Rect(0, 0, 1000, 800)])
+              && watch.CenterFirst(new Int32Rect(300, 300, 100, 100)).SequenceEqual([new Int32Rect(300, 300, 100, 100)])
+              && watch.CenterFirst(new Int32Rect(0, 0, 100, 50)).SequenceEqual([new Int32Rect(0, 0, 100, 50)]);
+
         // 예전 위치 이름 → 새 이름 (이미 새 이름이 있으면 그대로 둠)
         var old = new Settings();
         old.Reentry.Spots["book"] = [1, 2];
@@ -118,7 +124,10 @@ static class SelfTest
         var keys = TextFinder.ParseKeywords("확인, 닫기 , OK");
         ok &= keys.SequenceEqual(["확인", "닫기", "OK"])
            && TextFinder.Pick([Line(10, "목표를", "확인해", "주세요"), Line(80, "확", "인")], keys) == new Point(45, 90)  // 문구보다 단독 버튼, "확 인"처럼 끊겨도
-           && TextFinder.Pick([Line(10, "목표를", "확인해", "주세요")], keys) == new Point(70, 20)                       // 버튼이 없으면 문구 속 글자라도
+           && TextFinder.Pick([Line(10, "목표를", "확인해", "주세요")], keys) == null                                   // 문구 속 글자("확인해")는 버튼 아님
+           && TextFinder.Pick([Line(80, "취소", "확인")], keys) == new Point(70, 90)                                     // 한 줄에 버튼 둘이면 그 단어
+           && TextFinder.Pick([Line(10, "BOOKING")], keys) == null                                                     // 단어 속 "OK"는 아님
+           && TextFinder.Pick([Line(10, "예매하기")], ["예"]) == null && TextFinder.Pick([Line(80, "예")], ["예"]) == new Point(20, 90)
            && TextFinder.Pick([Line(80, "닫기"), Line(80, "확인")], keys) == new Point(20, 90)                           // 둘 다 버튼이면 앞에 적은 글자
            && TextFinder.Pick([Line(10, "ok")], keys) == new Point(20, 20)                                                // 대소문자 무시
            && TextFinder.Pick([Line(10, "목표를", "확인해"), Line(80, "확인|")], keys) == new Point(20, 90)                // 기호가 붙어 읽혀도 단독 버튼

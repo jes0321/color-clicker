@@ -273,9 +273,7 @@ sealed class Reentry(ReentrySettings s, DiscordBot bot, Engine engine, Func<IntP
         var r = Native.WindowBounds(win);
         if (part is { } p)
             r = new Int32Rect(r.X + (int)(r.Width * p.X), r.Y + (int)(r.Height * p.Y), (int)(r.Width * p.Width), (int)(r.Height * p.Height));
-        var vs = Native.VirtualScreen;
-        int x0 = Math.Max(r.X, vs.X), y0 = Math.Max(r.Y, vs.Y);
-        var cap = new Int32Rect(x0, y0, Math.Min(r.X + r.Width, vs.X + vs.Width) - x0, Math.Min(r.Y + r.Height, vs.Y + vs.Height) - y0);
+        var cap = Native.OnScreen(r);
         if (cap.Width <= 0 || cap.Height <= 0) return null;
         return TextFinder.Read(Native.Capture(cap), cap.Width, new Int32Rect(0, 0, cap.Width, cap.Height));
     }
@@ -295,9 +293,7 @@ sealed class Reentry(ReentrySettings s, DiscordBot bot, Engine engine, Func<IntP
             text.AppendLine($"창 {r.X},{r.Y} {r.Width}x{r.Height} / 전체 화면 {Native.VirtualScreen}");
             text.AppendLine($"맨 앞 창: {(fg == win ? "작업 창" : Native.WindowTitle(fg))}");
 
-            var vs = Native.VirtualScreen;
-            int x0 = Math.Max(r.X, vs.X), y0 = Math.Max(r.Y, vs.Y);
-            var cap = new Int32Rect(x0, y0, Math.Min(r.X + r.Width, vs.X + vs.Width) - x0, Math.Min(r.Y + r.Height, vs.Y + vs.Height) - y0);
+            var cap = Native.OnScreen(r);
             if (cap.Width > 0 && cap.Height > 0)
             {
                 var px = Native.Capture(cap);

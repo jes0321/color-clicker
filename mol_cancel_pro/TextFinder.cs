@@ -82,15 +82,22 @@ static class TextFinder
                 foreach (char ch in words[i].Text)
                     if (char.IsLetterOrDigit(ch)) { joined.Append(ch); owner.Add(i); }
             string text = joined.ToString();
-            for (int kw = 0; kw < keywords.Length; kw++)
+            bool found = false;
+            for (int kw = 0; kw < keywords.Length && !found; kw++)
             {
-                int at = text.IndexOf(keywords[kw], StringComparison.OrdinalIgnoreCase);
-                if (at < 0) continue;
-                var box = Rect.Empty;
-                for (int c = at; c < at + keywords[kw].Length; c++) box.Union(words[owner[c]].Box);
-                var key = (text.Length == keywords[kw].Length ? 2 : 1, -kw, box.Bottom);
-                if (bestKey == null || key.CompareTo(bestKey.Value) > 0) { bestKey = key; bestBox = box; }
-                break; // 이 줄은 앞에 적은 글자로 결정
+                string k = keywords[kw];
+                for (int at = text.IndexOf(k, StringComparison.OrdinalIgnoreCase); at >= 0; at = text.IndexOf(k, at + 1, StringComparison.OrdinalIgnoreCase))
+                {
+                    // 단어 하나(또는 끊겨 읽힌 몇 단어) 전체가 버튼 글자일 때만. "확인해", "예매", "BOOKING" 속 글자는 버튼이 아님
+                    int end = at + k.Length;
+                    if (at > 0 && owner[at - 1] == owner[at] || end < text.Length && owner[end] == owner[end - 1]) continue;
+                    var box = Rect.Empty;
+                    for (int c = at; c < end; c++) box.Union(words[owner[c]].Box);
+                    var key = (text.Length == k.Length ? 2 : 1, -kw, box.Bottom);
+                    if (bestKey == null || key.CompareTo(bestKey.Value) > 0) { bestKey = key; bestBox = box; }
+                    found = true; // 이 줄은 앞에 적은 글자로 결정
+                    break;
+                }
             }
         }
         return bestKey == null ? null : new Point(bestBox.X + bestBox.Width / 2, bestBox.Y + bestBox.Height / 2);

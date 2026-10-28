@@ -92,6 +92,14 @@ static class Native
         return set;
     }
 
+    // r 중 화면 안에 있는 부분 (화면 밖은 캡처할 수 없음). 없으면 너비·높이가 0 이하
+    public static Int32Rect OnScreen(Int32Rect r)
+    {
+        var vs = VirtualScreen;
+        int x0 = Math.Max(r.X, vs.X), y0 = Math.Max(r.Y, vs.Y);
+        return new Int32Rect(x0, y0, Math.Min(r.X + r.Width, vs.X + vs.Width) - x0, Math.Min(r.Y + r.Height, vs.Y + vs.Height) - y0);
+    }
+
     // SetWindowPos에 그대로 넣을 수 있는 창 사각형 (보이지 않는 테두리 포함)
     public static Int32Rect RawRect(IntPtr hWnd)
     {

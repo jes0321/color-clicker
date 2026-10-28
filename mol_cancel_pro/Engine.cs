@@ -140,8 +140,8 @@ public sealed class ChangeWatch : IPopupWatch
     const int PixelThreshold = 40; // 채널 차이가 이보다 커야 바뀐 픽셀 (화면 미세 노이즈 무시)
     const int MaxHitsInRow = 3;    // 닫아도 계속 바뀐 상태면 페이지 자체가 바뀐 것으로 보고 기준을 갱신
     const int Pad = 8;             // 바뀐 부분 둘레를 조금 넓혀서 글자가 잘리지 않게
-    const int SettleMs = 60;       // 팝업이 다 그려질 때까지 잠깐 기다렸다가 글자 인식
-    const int ReadTries = 4, ReadRetryMs = 120;
+    const int SettleMs = 150;      // 팝업이 다 그려질 때까지 기다렸다가 글자 인식 (빠르기보다 정확하게)
+    const int ReadTries = 5, ReadRetryMs = 200;
 
     byte[]? baseline, buf;
     int hitsInRow;
@@ -176,11 +176,15 @@ public sealed class ChangeWatch : IPopupWatch
             var box = new Int32Rect(Math.Max(0, b.X - Pad), Math.Max(0, b.Y - Pad), 0, 0);
             box.Width = Math.Min(Region.Width, b.X + b.Width + Pad) - box.X;
             box.Height = Math.Min(Region.Height, b.Y + b.Height + Pad) - box.Y;
-            reads++;
-            if (TextFinder.Read(buf, Region.Width, box) is not { } lines) continue;
-            if (!isError && !TextFinder.ContainsAny(lines, ErrorWords)) continue; // 아직 덜 그려졌을 수도 있으니 다시 읽음
-            isError = true;
-            if (TextFinder.Pick(lines, Keywords) is { } t) return Hit((Region.X + (int)t.X, Region.Y + (int)t.Y), "버튼 글자");
+            // 팝업은 보통 가운데에 뜨므로 가운데부터 읽고, 거기서 못 찾으면 바뀐 부분 전체
+            foreach (var area in CenterFirst(box))
+            {
+                reads++;
+                if (TextFinder.Read(buf, Region.Width, area) is not { } lines) continue;
+                if (!isError && !TextFinder.ContainsAny(lines, ErrorWords)) continue; // 아직 덜 그려졌을 수도 있으니 다시 읽음
+                isError = true;
+                if (TextFinder.Pick(lines, Keywords) is { } t) return Hit((Region.X + (int)t.X, Region.Y + (int)t.Y), "버튼 글자");
+            }
         }
 
         if (!isError)
@@ -193,6 +197,16 @@ public sealed class ChangeWatch : IPopupWatch
         if (ClickPoint is { } c) return Hit(c, "지정한 위치");
         if (CloseX && FindCloseX(buf!, Region.Width, popupBox) is { } x) return Hit((Region.X + x.X, Region.Y + x.Y), "X 버튼");
         return Hit(null, "버튼을 못 찾음");
+    }
+
+    // 읽을 영역 순서: 감시 구역 가운데(가로 20~80%, 세로 15~85%)와 겹치는 부분 → box 전체. 겹치는 부분이 box와 같으면 box만
+    public IEnumerable<Int32Rect> CenterFirst(Int32Rect box)
+    {
+        int x0 = Math.Max(box.X, Region.Width / 5), x1 = Math.Min(box.X + box.Width, Region.Width * 4 / 5);
+        int y0 = Math.Max(box.Y, Region.Height * 15 / 100), y1 = Math.Min(box.Y + box.Height, Region.Height * 85 / 100);
+        var center = new Int32Rect(x0, y0, Math.Max(0, x1 - x0), Math.Max(0, y1 - y0));
+        if (center.Width > 0 && center.Height > 0 && center != box) yield return center;
+        yield return box;
     }
 
     // 팝업 상자 오른쪽 위 구석에서 X 아이콘 찾기: 구석 배경색과 다른 픽셀 중 맨 오른쪽 덩어리의 가운데.

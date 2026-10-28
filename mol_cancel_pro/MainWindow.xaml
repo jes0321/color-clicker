@@ -77,7 +77,7 @@
             <StackPanel DockPanel.Dock="Top" Margin="2,0,0,14">
                 <TextBlock Text="mol_cancel_pro" FontSize="22" FontWeight="SemiBold"/>
                 <TextBlock Margin="0,2,0,0" Foreground="{StaticResource SubBrush}"
-                           Text="화면에서 원하는 색이 나타나면 바로 클릭합니다. 왼쪽 탭을 ① → ④ 순서로 설정하세요."/>
+                           Text="화면에서 원하는 색이 나타나면 바로 클릭합니다. 왼쪽 탭을 ① → ③ 순서로 설정하세요."/>
             </StackPanel>
 
         <TabControl x:Name="Tabs">
@@ -88,77 +88,8 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 오류 팝업 -->
-            <TabItem x:Name="PopupTab" Header="② 오류 팝업">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel>
-                        <Border Style="{StaticResource Card}">
-                            <StackPanel>
-                                <CheckBox x:Name="PopupCheck" Content="오류 팝업 자동으로 닫기" FontWeight="SemiBold"/>
-                                <!-- mol_cancel_pro는 항상 '화면 변화 + 글자 인식', 감시 구역 = 목표 찾는 구역 -->
-                                <StackPanel Margin="0,12,0,0" Visibility="Collapsed">
-                                    <RadioButton x:Name="PopupColorRadio" GroupName="PopupMode" Click="PopupMode_Click"
-                                                 Content="버튼 색으로 찾기  — 팝업 버튼 색이 보이면 그 버튼을 클릭"/>
-                                    <RadioButton x:Name="PopupChangeRadio" GroupName="PopupMode" Margin="0,8,0,0" Click="PopupMode_Click"
-                                                 Content="화면 변화로 감지  — 평소 화면과 달라지면 닫기 버튼을 클릭"/>
-                                </StackPanel>
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"
-                                           Text="팝업이 보이면 먼저 닫고 계속 진행합니다. 목표 클릭 후 '성공 확인 시간' 안에 팝업이 뜨지 않으면 성공으로 판단해 알림을 보냅니다."/>
-                            </StackPanel>
-                        </Border>
-
-                        <Border x:Name="ChangeCard" Style="{StaticResource Card}" IsEnabled="{Binding IsChecked, ElementName=PopupCheck}">
-                            <StackPanel>
-                                <TextBlock Text="화면 변화 감지" Style="{StaticResource Header}"/>
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
-                                           Text="목표 찾는 구역(① 목표에서 정한 구역)을 그대로 감시합니다. 시작할 때 화면을 기억해 두고, 정한 비율 이상 바뀌면 팝업이 뜬 것으로 봅니다. 바뀐 부분의 글자를 읽어(OCR) 버튼을 찾아 클릭합니다. 이 프로그램 창이 그 구역을 가리지 않게 두세요."/>
-
-                                <TextBlock Text="찾을 버튼 글자  (쉼표로 구분, 앞에 쓴 것 우선)" Margin="0,14,0,4"/>
-                                <TextBox x:Name="KeywordsBox"/>
-                                <TextBlock x:Name="OcrStatusText" Margin="0,6,0,0" FontSize="12" TextWrapping="Wrap"
-                                           Foreground="{StaticResource SubBrush}"/>
-
-                                <CheckBox x:Name="ErrorOnlyCheck" Margin="0,14,0,4" Content="오류 문구가 있을 때만 팝업으로 보기"
-                                          ToolTip="문구가 없으면 성공 화면 같은 정상적인 변화로 보고 아무것도 누르지 않음"/>
-                                <TextBox x:Name="ErrorWordsBox" IsEnabled="{Binding IsChecked, ElementName=ErrorOnlyCheck}"
-                                         ToolTip="쉼표로 구분. 팝업 글자에 이 중 하나라도 있으면 오류 팝업"/>
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" FontSize="12"
-                                           Text="성공 후 다음 단계 창을 오류로 착각해 닫는 걸 막습니다. 실제 오류 팝업에 나오는 글자를 넣어 두세요."/>
-
-                                <DockPanel Margin="0,14,0,0">
-                                    <Button DockPanel.Dock="Right" Content="위치 선택" Click="PickPopupClick_Click"/>
-                                    <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource IconButton}" Margin="0,0,4,0"
-                                            Click="ClearPopupClick_Click" ToolTip="지정 위치 지우기"/>
-                                    <TextBlock DockPanel.Dock="Left" Text="글자를 못 찾으면 누를 위치" VerticalAlignment="Center"
-                                               ToolTip="선택 사항. 비워두면 글자를 못 찾았을 때 누르지 않고 알림만 보냄"/>
-                                    <TextBlock x:Name="PopupClickText" Margin="8,0" VerticalAlignment="Center" FontFamily="Consolas"
-                                               Foreground="{StaticResource SubBrush}"/>
-                                </DockPanel>
-                                <CheckBox x:Name="CloseXCheck" Margin="0,10,0,0" Content="그래도 못 찾으면 팝업 오른쪽 위 X 누르기"
-                                          ToolTip="버튼 글자도, 지정 위치도 없을 때만 사용. 확인창에서 X가 '취소'인 사이트는 끄세요"/>
-                                <Grid Margin="0,12,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="110"/>
-                                        <ColumnDefinition/>
-                                        <ColumnDefinition Width="40"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="변화 기준 (%)" VerticalAlignment="Center"
-                                               ToolTip="감시 구역의 몇 % 이상이 바뀌어야 팝업으로 볼지. 목표 몇 칸 바뀌는 정도는 무시되게 넉넉히"/>
-                                    <Slider x:Name="ChangeSlider" Grid.Column="1" Minimum="1" Maximum="50"
-                                            IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=ChangeSlider}"
-                                               HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-
-                        <local:TargetEditor x:Name="PopupPanel" Visibility="Collapsed"/>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
             <!-- 알림·설정 -->
-            <TabItem Header="③ 알림 · 설정">
+            <TabItem Header="② 알림 · 설정">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <Border Style="{StaticResource Card}">
@@ -194,7 +125,7 @@
                             <StackPanel>
                                 <TextBlock Text="안전장치" Style="{StaticResource Header}"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,10"
-                                           Text="오래 켜 두는 동안 문제가 생기면 바로 알 수 있게 ④ 탭의 디스코드 봇으로 알림을 보냅니다. 오류로 멈추거나, 기다려도 다음 화면이 안 뜨거나, 팝업이 안 닫히면 항상 알림이 갑니다."/>
+                                           Text="오래 켜 두는 동안 문제가 생기면 바로 알 수 있게 ③ 탭의 디스코드 봇으로 알림을 보냅니다. 오류로 멈추거나, 기다려도 다음 화면이 안 뜨거나, 팝업이 안 닫히면 항상 알림이 갑니다."/>
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Right" Text="분마다" VerticalAlignment="Center" Margin="8,0,0,0"/>
                                     <TextBox x:Name="WatchBox" DockPanel.Dock="Right" Width="56" PreviewTextInput="Digits_PreviewTextInput"
@@ -212,7 +143,7 @@
             </TabItem>
 
             <!-- 재입장 · 그림문자 -->
-            <TabItem x:Name="ReentryTab" Header="④ 재입장 · 그림문자">
+            <TabItem x:Name="ReentryTab" Header="③ 재입장 · 그림문자">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <Border Style="{StaticResource Card}">
