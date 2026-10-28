@@ -453,19 +453,20 @@ public partial class MainWindow : Window
     }
 
     // 알림음 + 디스코드 봇으로 메시지 전송 (봇이 없으면 알림음만). 결과는 기록에 남김
-    async void Notify(string msg, SystemSound sound)
+    // everyone: @everyone으로 알림 (목표 클릭 성공, 그림문자가 떴을 때만)
+    async void Notify(string msg, SystemSound sound, bool everyone = false)
     {
         sound.Play();
         var bot = Bot;
         if (!bot.Configured) return;
-        AddLog(await Task.Run(() => { try { bot.Send(msg); return "알림 보냄"; } catch (Exception ex) { return "알림 전송 실패: " + ex.Message; } }));
+        AddLog(await Task.Run(() => { try { bot.Send(msg, everyone: everyone); return "알림 보냄"; } catch (Exception ex) { return "알림 전송 실패: " + ex.Message; } }));
     }
 
     void OnSuccess(int x, int y)
     {
         ShowStatus($"클릭 성공 ({x}, {y})");
         AddLog($"✅ 성공 ({x}, {y})");
-        Notify($"✅ mol_cancel_pro: 클릭 성공 ({x}, {y}) · {DateTime.Now:HH:mm:ss}", SystemSounds.Exclamation);
+        Notify($"✅ mol_cancel_pro: 클릭 성공 ({x}, {y}) · {DateTime.Now:HH:mm:ss}", SystemSounds.Exclamation, everyone: true);
     }
 
     void OnPopup(PopupHit ph)

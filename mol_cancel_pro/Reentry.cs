@@ -197,7 +197,7 @@ sealed class Reentry(ReentrySettings s, DiscordBot bot, Engine engine, Func<IntP
                 if (passed) Task.Run(() => { try { bot.Send("✅ 통과! 목표 찾는 중이에요"); } catch { /* 알림 실패해도 진행에는 상관없음 */ } });
                 return passed;
             }
-            last = bot.Send("❌ 통과 못 했어요. 지금 보이는 글자를 다시 보내 주세요", Shot(), everyone: true);
+            last = bot.Send("❌ 통과 못 했어요. 지금 보이는 글자를 다시 보내 주세요", Shot());
             if (++wrong % 3 == 0) alert($"그림문자를 {wrong}번 연속 통과 못 했어요. 입력칸/입력완료 위치가 맞는지 확인해 주세요.");
         }
         alert("⏰ 그림문자 답장이 없어서 시간이 다 됐어요. 다시 입장할게요.");
